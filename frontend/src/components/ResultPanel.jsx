@@ -1,5 +1,16 @@
 import { useEffect, useState } from "react"
 
+// Analysis steps shown during loading
+const ANALYSIS_STEPS = [
+  { text: "Preprocessing image...", duration: 800 },
+  { text: "Running AI classifier model...", duration: 2000 },
+  { text: "Extracting EXIF metadata...", duration: 600 },
+  { text: "Analyzing frequency domain patterns...", duration: 1200 },
+  { text: "Computing noise statistics...", duration: 1000 },
+  { text: "Fusing signals & calibrating...", duration: 1500 },
+  { text: "Generating forensic report...", duration: 800 },
+]
+
 // Maps result_class from backend to display config
 const VERDICT_CONFIG = {
   ai_generated:   { label: "AI Generated",           cls: "ai",           icon: "⬡", desc: "This image shows strong forensic indicators of AI synthesis. Multiple signals — spectral artifacts, noise uniformity, and/or classifier output — converge on AI origin." },
@@ -18,6 +29,62 @@ const SIGNAL_META = {
   noise:      { label: "Noise Patterns",       unit: "P(AI)" },
 }
 
+function AnalysisLoader() {
+  const [step_index, set_step_index] = useState(0)
+  const [progress, set_progress] = useState(0)
+  
+  useEffect(() => {
+    let total_time = 0
+    const timers = []
+    
+    ANALYSIS_STEPS.forEach((step, i) => {
+      timers.push(setTimeout(() => set_step_index(i), total_time))
+      total_time += step.duration
+    })
+    
+    // Progress bar animation
+    const interval = setInterval(() => {
+      set_progress(p => Math.min(p + 1, 95))
+    }, 80)
+    
+    return () => {
+      timers.forEach(t => clearTimeout(t))
+      clearInterval(interval)
+    }
+  }, [])
+  
+  return (
+    <div className="analysis-loader">
+      <div className="loader-header">
+        <div className="loader-icon">
+          <svg className="spinner" viewBox="0 0 50 50">
+            <circle className="path" cx="25" cy="25" r="20" fill="none" strokeWidth="4"/>
+          </svg>
+        </div>
+        <div className="loader-title">Forensic Analysis</div>
+      </div>
+      
+      <div className="progress-bar-container">
+        <div className="progress-bar" style={{ width: `${progress}%` }}></div>
+      </div>
+      
+      <div className="steps-container">
+        {ANALYSIS_STEPS.map((step, i) => (
+          <div 
+            key={i} 
+            className={`step-item ${i < step_index ? 'completed' : i === step_index ? 'active' : 'pending'}`}
+          >
+            <span className="step-indicator">
+              {i < step_index ? '✓' : i === step_index ? '◉' : '○'}
+            </span>
+            <span className="step-text">{step.text}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export default function ResultPanel({ result, loading }) {
   const [visible, set_visible] = useState(false)
   useEffect(() => {
@@ -30,14 +97,7 @@ export default function ResultPanel({ result, loading }) {
 
   if (loading) return (
     <div className="result-panel loading-panel">
-      <div className="scan-anim">
-        <div className="scan-bar" />
-        <p className="scan-label">analyzing image…</p>
-      </div>
-      <div className="result-skeleton" style={{ marginTop: "1.5rem" }} />
-      <div className="result-skeleton short" />
-      <div className="result-skeleton" />
-      <div className="result-skeleton short" />
+      <AnalysisLoader />
     </div>
   )
 
