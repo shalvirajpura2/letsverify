@@ -192,9 +192,10 @@ body { background: var(--bg); color: var(--text); font-family: var(--font-mono);
   padding: 1rem;
   border-top: 1px solid var(--border);
   background: rgba(0,0,0,0.2);
+  width: 100%;
 }
 
-.analyze-btn {
+.upload-actions .analyze-btn {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -212,17 +213,17 @@ body { background: var(--bg); color: var(--text); font-family: var(--font-mono);
   transition: all 0.2s ease;
 }
 
-.analyze-btn:hover {
+.upload-actions .analyze-btn:hover {
   background: #dbc98a;
 }
 
-.analyze-btn svg {
+.upload-actions .analyze-btn svg {
   stroke-width: 2.5;
   width: 16px;
   height: 16px;
 }
 
-.reset-btn {
+.upload-actions .reset-btn {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -230,18 +231,23 @@ body { background: var(--bg); color: var(--text); font-family: var(--font-mono);
   flex: 1;
   padding: 0.75rem 1rem;
   background: transparent;
-  color: var(--text-2);
+  color: var(--text);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   font-size: 0.85rem;
+  font-weight: 600;
+  font-family: var(--font-heading);
   cursor: pointer;
   transition: all 0.2s ease;
+  position: static;
+  transform: none;
+  left: auto;
+  bottom: auto;
+  backdrop-filter: none;
 }
 
-.reset-btn:hover {
-  color: var(--text-1);
-  border-color: var(--text-3);
-  background: rgba(255,255,255,0.03);
+.upload-actions .reset-btn:hover {
+  background: rgba(255,255,255,0.05);
 }
 
 /* ── Stopped Panel (ResultPanel) ─────────────── */
