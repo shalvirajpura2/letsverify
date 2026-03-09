@@ -1,4 +1,5 @@
 import { useState, useCallback } from "react"
+import { VERDICT_CONFIG, SIGNAL_META, _humanize_finding, _infer_class } from "./ResultPanel"
 
 const CLASS_COLORS = {
   ai_generated:  "ai",
@@ -20,22 +21,12 @@ const SHORT_LABELS = {
   real:          "Real Photo",
 }
 
-const VERDICT_DESCRIPTIONS = {
-  ai_generated:  "Most likely created by AI",
-  likely_ai:     "Probably AI-generated",
-  possibly_ai:   "May be AI-generated",
-  uncertain:     "Unable to determine",
-  possibly_real: "Probably a real photo",
-  likely_real:   "Most likely authentic",
-  real:          "Genuine photograph",
-}
-
 export default function BatchPanel({ api_url }) {
   const [files, set_files] = useState([])
   const [results, set_results] = useState({})
   const [running, set_running] = useState(false)
   const [progress, set_progress] = useState(0)
-  const [selected_card, set_selected_card] = useState(null)
+  const [detail_modal, set_detail_modal] = useState(null) // {index, result, preview, filename}
 
   const handle_files = (e) => {
     const selected = Array.from(e.target.files).slice(0, 20)
@@ -43,14 +34,25 @@ export default function BatchPanel({ api_url }) {
     set_files(items)
     set_results({})
     set_progress(0)
-    set_selected_card(null)
+    set_detail_modal(null)
   }
 
   const clear_all = () => {
     set_files([])
     set_results({})
     set_progress(0)
-    set_selected_card(null)
+    set_detail_modal(null)
+  }
+
+  const open_detail = (index) => {
+    const res = results[index]
+    if (!res) return
+    set_detail_modal({
+      index,
+      result: res,
+      preview: files[index].preview,
+      filename: files[index].file.name
+    })
   }
 
   const run_batch = useCallback(async () => {
@@ -171,15 +173,14 @@ export default function BatchPanel({ api_url }) {
               const rc = res?.result_class || null
               const cls = rc ? CLASS_COLORS[rc] : ""
               const short = rc ? SHORT_LABELS[rc] : null
-              const desc = rc ? VERDICT_DESCRIPTIONS[rc] : null
               const is_loading = running && !res && i === progress
-              const is_selected = selected_card === i
 
               return (
                 <div 
                   key={i} 
-                  className={`batch-card ${cls} ${is_selected ? 'selected' : ''}`}
-                  onClick={() => res && set_selected_card(is_selected ? null : i)}
+                  className={`batch-card ${cls} ${res ? 'clickable' : ''}`}
+                  onClick={() => res && open_detail(i)}
+                  title={res ? "Click to view detailed analysis" : ""}
                 >
                   <div className="batch-img-wrap">
                     <img src={preview} alt={file.name} className="batch-img" />
@@ -195,6 +196,14 @@ export default function BatchPanel({ api_url }) {
                         )}
                       </div>
                     )}
+                    {res && (
+                      <div className="batch-view-hint">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+                        </svg>
+                        View Details
+                      </div>
+                    )}
                   </div>
                   <div className="batch-card-info">
                     <p className="batch-name">{file.name.length > 20 ? file.name.slice(0, 17) + "..." : file.name}</p>
@@ -207,17 +216,15 @@ export default function BatchPanel({ api_url }) {
                       <span className="batch-pending">{is_loading ? "Analyzing..." : "Waiting..."}</span>
                     )}
                   </div>
-                  
-                  {/* Expanded Detail */}
-                  {is_selected && res && (
-                    <div className="batch-card-detail">
-                      <p className="detail-desc">{desc}</p>
-                    </div>
-                  )}
                 </div>
               )
             })}
           </div>
+
+          {/* Hint text */}
+          {done > 0 && !running && (
+            <p className="batch-hint">Click any image to view detailed analysis</p>
+          )}
 
           {/* Action Button */}
           <div className="batch-actions">
@@ -248,6 +255,81 @@ export default function BatchPanel({ api_url }) {
           </div>
         </>
       )}
+
+      {/* Detail Modal */}
+      {detail_modal && (
+        <DetailModal
+          result={detail_modal.result}
+          preview={detail_modal.preview}
+          filename={detail_modal.filename}
+          on_close={() => set_detail_modal(null)}
+        />
+      )}
+    </div>
+  )
+}
+
+// Detail Modal Component
+function DetailModal({ result, preview, filename, on_close }) {
+  const rc = result.result_class || _infer_class(result.result)
+  const cfg = VERDICT_CONFIG[rc] || VERDICT_CONFIG["uncertain"]
+  const confidence_pct = Math.round((result.confidence ?? 0.5) * 100)
+
+  return (
+    <div className="detail-modal-backdrop" onClick={on_close}>
+      <div className="detail-modal" onClick={e => e.stopPropagation()}>
+        <button className="modal-close" onClick={on_close}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M18 6L6 18M6 6l12 12"/>
+          </svg>
+        </button>
+
+        <div className="modal-content">
+          {/* Image Preview */}
+          <div className="modal-image-side">
+            <img src={preview} alt={filename} className="modal-image" />
+            <p className="modal-filename">{filename}</p>
+          </div>
+
+          {/* Analysis */}
+          <div className="modal-analysis-side">
+            {/* Verdict */}
+            <div className={`modal-verdict ${cfg.cls}`}>
+              <span className="modal-verdict-label">{cfg.label}</span>
+              <span className="modal-verdict-conf">{confidence_pct}% confidence</span>
+            </div>
+
+            <p className="modal-summary">{cfg.humanDesc}</p>
+
+            {/* Signal Breakdown */}
+            <div className="modal-signals">
+              <h4 className="modal-signals-title">Analysis Breakdown</h4>
+              {Object.entries(result.signals || {}).map(([key, val]) => {
+                const meta = SIGNAL_META[key]
+                if (!meta) return null
+                const score = val?.score ?? 0.5
+                const pct = Math.round(score * 100)
+                const status = pct > 60 ? "ai" : pct < 40 ? "real" : "uncertain"
+                const explanation = pct > 60 ? meta.aiMeans : pct < 40 ? meta.realMeans : meta.unclearMeans
+
+                return (
+                  <div key={key} className={`modal-signal ${status}`}>
+                    <div className="modal-signal-header">
+                      <span className="modal-signal-name">{meta.name}</span>
+                      <span className={`modal-signal-score ${status}`}>{pct}%</span>
+                    </div>
+                    <p className="modal-signal-what">{meta.whatItDoes}</p>
+                    <p className="modal-signal-result">{explanation}</p>
+                    {val?.signal && (
+                      <p className="modal-signal-raw">{_humanize_finding(val.signal)}</p>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }
