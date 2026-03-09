@@ -6,16 +6,28 @@ from detectors.noise_detector import analyze_noise
 from detectors.ai_detector import analyze_ai_model
 from detectors.clip_detector import analyze_clip
 from detectors.jpeg_detector import analyze_jpeg
+from detectors.ela_detector import analyze_ela
+from detectors.face_detector import analyze_face
+from detectors.color_detector import analyze_color
+from detectors.edge_detector import analyze_edges
+from detectors.texture_detector import analyze_texture
+from detectors.lighting_detector import analyze_lighting
 
 logger = logging.getLogger(__name__)
 
 _BASE_WEIGHTS = {
-    "ai_model":  0.42,
-    "clip":      0.12,
-    "jpeg":      0.08,
-    "metadata":  0.12,
-    "frequency": 0.14,
-    "noise":     0.12,
+    "ai_model":  0.28,
+    "ela":       0.12,
+    "face":      0.10,
+    "color":     0.08,
+    "edge":      0.07,
+    "texture":   0.07,
+    "lighting":  0.06,
+    "clip":      0.06,
+    "jpeg":      0.04,
+    "metadata":  0.06,
+    "frequency": 0.04,
+    "noise":     0.02,
 }
 
 _VERDICT_THRESHOLDS = [
@@ -33,14 +45,21 @@ async def run_pipeline(image_bytes: bytes, filename: str) -> dict:
     loop = asyncio.get_event_loop()
 
     try:
-        ai_model, clip, jpeg, metadata, frequency, noise = await asyncio.gather(
+        results = await asyncio.gather(
             loop.run_in_executor(None, analyze_ai_model, image_bytes),
+            loop.run_in_executor(None, analyze_ela, image_bytes),
+            loop.run_in_executor(None, analyze_face, image_bytes),
+            loop.run_in_executor(None, analyze_color, image_bytes),
+            loop.run_in_executor(None, analyze_edges, image_bytes),
+            loop.run_in_executor(None, analyze_texture, image_bytes),
+            loop.run_in_executor(None, analyze_lighting, image_bytes),
             loop.run_in_executor(None, analyze_clip, image_bytes),
             loop.run_in_executor(None, analyze_jpeg, image_bytes),
             loop.run_in_executor(None, analyze_metadata, image_bytes),
             loop.run_in_executor(None, analyze_frequency, image_bytes),
             loop.run_in_executor(None, analyze_noise, image_bytes),
         )
+        ai_model, ela, face, color, edge, texture, lighting, clip, jpeg, metadata, frequency, noise = results
     except Exception as e:
         logger.error(f"pipeline error for {filename}: {e}")
         return {
@@ -52,6 +71,12 @@ async def run_pipeline(image_bytes: bytes, filename: str) -> dict:
 
     signals = {
         "ai_model":  ai_model,
+        "ela":       ela,
+        "face":      face,
+        "color":     color,
+        "edge":      edge,
+        "texture":   texture,
+        "lighting":  lighting,
         "clip":      clip,
         "jpeg":      jpeg,
         "metadata":  metadata,
@@ -60,73 +85,85 @@ async def run_pipeline(image_bytes: bytes, filename: str) -> dict:
     }
 
     weights = dict(_BASE_WEIGHTS)
+    
     model_available = "error" not in ai_model
     model_low_conf = ai_model.get("low_confidence", False)
-    model_disagreement = ai_model.get("model_disagreement", 0.0)
-    clip_available = "error" not in clip
-    jpeg_available = "error" not in jpeg
-
+    has_face = face.get("has_face", False)
+    
     if not model_available:
-        extra = weights["ai_model"] / 5
+        extra = weights["ai_model"] / 11
         weights["ai_model"] = 0.0
-        for k in ["clip", "jpeg", "metadata", "frequency", "noise"]:
-            weights[k] += extra
-    elif model_low_conf or model_disagreement > 0.3:
-        reduction = weights["ai_model"] * 0.35
-        extra = reduction / 5
+        for k in weights:
+            if k != "ai_model":
+                weights[k] += extra
+    elif model_low_conf:
+        reduction = weights["ai_model"] * 0.30
+        extra = reduction / 11
         weights["ai_model"] -= reduction
-        for k in ["clip", "jpeg", "metadata", "frequency", "noise"]:
-            weights[k] += extra
-
-    if not clip_available:
-        extra = weights["clip"] / 4
-        weights["clip"] = 0.0
-        for k in ["ai_model", "frequency", "noise", "metadata"]:
-            weights[k] += extra
-
-    if not jpeg_available:
-        extra = weights["jpeg"] / 4
-        weights["jpeg"] = 0.0
-        for k in ["ai_model", "frequency", "noise", "metadata"]:
-            weights[k] += extra
-
+        for k in weights:
+            if k != "ai_model":
+                weights[k] += extra
+    
+    if has_face:
+        weights["face"] = min(0.18, weights["face"] + 0.08)
+    else:
+        face_weight = weights["face"]
+        weights["face"] = 0.0
+        for k in ["ela", "texture", "color", "edge"]:
+            weights[k] += face_weight / 4
+    
+    for detector in ["ela", "clip", "jpeg", "color", "edge", "texture", "lighting"]:
+        if "error" in signals.get(detector, {}):
+            extra = weights[detector] / 10
+            weights[detector] = 0.0
+            for k in weights:
+                if k != detector and weights[k] > 0:
+                    weights[k] += extra
+    
     if metadata.get("ai_software_detected", False):
-        metadata_boost = 0.12
-        weights["metadata"] = min(0.35, weights["metadata"] + metadata_boost)
-
+        weights["metadata"] = min(0.25, weights["metadata"] + 0.15)
+    
     if metadata.get("has_gps") or metadata.get("capture_fields_found", 0) >= 4:
-        weights["metadata"] = min(0.30, weights["metadata"] + 0.08)
-
+        weights["metadata"] = min(0.20, weights["metadata"] + 0.10)
+    
     total = sum(weights.values())
-    weights = {k: v / total for k, v in weights.items()}
-
+    if total > 0:
+        weights = {k: v / total for k, v in weights.items()}
+    
     fused_score = 0.0
-    for k in weights:
-        sig_score = signals[k].get("score")
-        if sig_score is not None:
-            fused_score += weights[k] * sig_score
-
+    active_signals = 0
+    for k, w in weights.items():
+        sig = signals.get(k, {})
+        sig_score = sig.get("score")
+        if sig_score is not None and w > 0:
+            fused_score += w * sig_score
+            active_signals += 1
+    
     fused_score = float(max(0.02, min(0.98, fused_score)))
-
-    supporting_scores = [metadata["score"], frequency["score"], noise["score"]]
-    if clip_available:
-        supporting_scores.append(clip["score"])
-    if jpeg_available:
-        supporting_scores.append(jpeg["score"])
-    supporting_avg = sum(supporting_scores) / len(supporting_scores)
-    primary_score = ai_model.get("score", 0.5)
-
-    consensus_conflict = (
-        model_available and
-        abs(primary_score - supporting_avg) > 0.30 and
-        not model_low_conf
-    )
-
+    
+    forensic_scores = []
+    for k in ["ela", "frequency", "noise", "jpeg", "texture", "edge", "color", "lighting"]:
+        sig = signals.get(k, {})
+        if "error" not in sig and sig.get("score") is not None:
+            forensic_scores.append(sig["score"])
+    
+    if forensic_scores:
+        forensic_avg = sum(forensic_scores) / len(forensic_scores)
+        primary_score = ai_model.get("score", 0.5)
+        
+        consensus_conflict = (
+            model_available and
+            abs(primary_score - forensic_avg) > 0.28 and
+            not model_low_conf
+        )
+    else:
+        consensus_conflict = False
+    
     result_class, result_label = _score_to_verdict(fused_score)
-
+    
     conf_distance = abs(fused_score - 0.5)
     confidence_pct = round(50 + conf_distance * 100, 1)
-
+    
     return {
         "result": result_label,
         "result_class": result_class,
@@ -137,6 +174,8 @@ async def run_pipeline(image_bytes: bytes, filename: str) -> dict:
         "verdict": _verdict_text(signals, fused_score),
         "model_available": model_available,
         "consensus_conflict": consensus_conflict,
+        "active_detectors": active_signals,
+        "has_face": has_face,
         "weights_used": {k: round(v, 3) for k, v in weights.items()},
     }
 
@@ -155,65 +194,93 @@ def _verdict_text(signals: dict, fused_score: float) -> list[str]:
     if "error" not in ai_model:
         s = ai_model.get("score", 0.5)
         lc = ai_model.get("low_confidence", False)
-        dis = ai_model.get("model_disagreement", 0.0)
         if lc:
-            reasons.append("AI classifier returned uncertain prediction")
-        elif dis > 0.3:
-            reasons.append("ensemble models show significant disagreement")
+            reasons.append("AI model ensemble shows uncertainty")
         elif s > 0.72:
-            reasons.append("AI model ensemble strongly indicates synthetic origin")
+            reasons.append("AI models strongly indicate synthetic origin")
         elif s > 0.55:
-            reasons.append("AI model ensemble suggests possible AI generation")
+            reasons.append("AI models suggest possible generation")
         elif s < 0.28:
-            reasons.append("AI model ensemble strongly indicates authentic origin")
+            reasons.append("AI models strongly indicate authentic photo")
         elif s < 0.45:
-            reasons.append("AI model ensemble suggests likely real photograph")
+            reasons.append("AI models suggest real photograph")
 
-    clip = signals.get("clip", {})
-    if "error" not in clip:
-        s = clip.get("score", 0.5)
-        if s > 0.65:
-            reasons.append("CLIP analysis detects semantic inconsistencies")
+    ela = signals.get("ela", {})
+    if "error" not in ela:
+        s = ela.get("score", 0.5)
+        if s > 0.62:
+            reasons.append("ELA reveals manipulation artifacts")
         elif s < 0.35:
-            reasons.append("CLIP analysis shows consistent visual semantics")
+            reasons.append("ELA shows uniform compression")
 
-    jpeg = signals.get("jpeg", {})
-    if "error" not in jpeg:
-        s = jpeg.get("score", 0.5)
+    face = signals.get("face", {})
+    if face.get("has_face") and "error" not in face:
+        s = face.get("score", 0.5)
         if s > 0.65:
-            reasons.append("JPEG analysis reveals unusual compression patterns")
+            reasons.append("face analysis detects AI anomalies")
         elif s < 0.35:
-            reasons.append("JPEG artifacts consistent with camera compression")
+            reasons.append("face appears anatomically natural")
+
+    color = signals.get("color", {})
+    if "error" not in color:
+        s = color.get("score", 0.5)
+        if s > 0.62:
+            reasons.append("unnatural color distribution detected")
+        elif s < 0.35:
+            reasons.append("natural color characteristics")
+
+    edge = signals.get("edge", {})
+    if "error" not in edge:
+        s = edge.get("score", 0.5)
+        if s > 0.62:
+            reasons.append("edge inconsistencies detected")
+        elif s < 0.35:
+            reasons.append("natural edge coherence")
+
+    texture = signals.get("texture", {})
+    if "error" not in texture:
+        s = texture.get("score", 0.5)
+        if s > 0.62:
+            reasons.append("texture repetition patterns found")
+        elif s < 0.35:
+            reasons.append("natural texture variation")
+
+    lighting = signals.get("lighting", {})
+    if "error" not in lighting:
+        s = lighting.get("score", 0.5)
+        if s > 0.62:
+            reasons.append("lighting inconsistencies detected")
+        elif s < 0.35:
+            reasons.append("consistent natural lighting")
 
     meta = signals.get("metadata", {})
     if meta.get("ai_software_detected"):
-        reasons.append("AI software signature detected in metadata")
-    elif not meta.get("has_exif"):
-        if meta.get("format", "").upper() != "PNG":
-            reasons.append("no camera EXIF metadata present")
+        reasons.append("AI software signature in metadata")
     elif meta.get("has_gps"):
-        reasons.append("GPS location data indicates real photograph")
+        reasons.append("GPS data indicates real photograph")
     elif meta.get("capture_fields_found", 0) >= 3:
-        reasons.append(f"{meta['capture_fields_found']} camera fields detected")
+        reasons.append(f"{meta['capture_fields_found']} camera fields found")
+    elif not meta.get("has_exif") and meta.get("format", "").upper() != "PNG":
+        reasons.append("missing camera EXIF data")
 
     freq = signals.get("frequency", {})
-    if freq.get("score", 0.5) > 0.65:
-        reasons.append("frequency spectrum shows AI artifacts")
-    elif freq.get("score", 0.5) < 0.38:
-        reasons.append("natural frequency distribution detected")
+    if freq.get("score", 0.5) > 0.62:
+        reasons.append("AI frequency artifacts detected")
+    elif freq.get("score", 0.5) < 0.35:
+        reasons.append("natural frequency spectrum")
 
     noise = signals.get("noise", {})
     if noise.get("score", 0.5) > 0.65:
-        reasons.append("noise pattern suggests AI generation")
-    elif noise.get("score", 0.5) < 0.38:
-        reasons.append("natural camera noise signature present")
+        reasons.append("synthetic noise pattern")
+    elif noise.get("score", 0.5) < 0.35:
+        reasons.append("natural sensor noise")
 
     if not reasons:
         if fused_score > 0.5:
-            reasons.append("combined signals suggest AI generation")
+            reasons.append("multiple signals suggest AI generation")
         elif fused_score < 0.5:
-            reasons.append("combined signals suggest real photograph")
+            reasons.append("multiple signals suggest real photograph")
         else:
-            reasons.append("signals are inconclusive")
+            reasons.append("analysis inconclusive")
 
-    return reasons
+    return reasons[:6]

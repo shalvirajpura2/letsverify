@@ -1,14 +1,18 @@
 import { useEffect, useState } from "react"
 
 const ANALYSIS_STEPS = [
-  { text: "Preprocessing image...", duration: 600 },
-  { text: "Running AI model ensemble...", duration: 1800 },
-  { text: "Analyzing visual semantics (CLIP)...", duration: 1200 },
-  { text: "Extracting EXIF metadata...", duration: 500 },
-  { text: "Analyzing JPEG compression...", duration: 800 },
-  { text: "Analyzing frequency patterns...", duration: 1000 },
-  { text: "Computing noise statistics...", duration: 800 },
-  { text: "Fusing 6 signals & calibrating...", duration: 1200 },
+  { text: "Preprocessing image...", duration: 400 },
+  { text: "Running AI model ensemble...", duration: 1500 },
+  { text: "Performing ELA analysis...", duration: 800 },
+  { text: "Analyzing face anatomy...", duration: 1000 },
+  { text: "Analyzing color distribution...", duration: 600 },
+  { text: "Checking edge coherence...", duration: 600 },
+  { text: "Detecting texture patterns...", duration: 700 },
+  { text: "Analyzing lighting consistency...", duration: 600 },
+  { text: "Running CLIP semantic analysis...", duration: 800 },
+  { text: "Analyzing compression artifacts...", duration: 500 },
+  { text: "Extracting EXIF metadata...", duration: 400 },
+  { text: "Fusing 12 forensic signals...", duration: 800 },
 ]
 
 // Maps result_class from backend to display config
@@ -68,50 +72,98 @@ const SIGNAL_META = {
   ai_model: { 
     name: "AI Model Ensemble",
     type: "3 Neural Networks",
-    whatItDoes: "Three specialized AI detectors vote on whether the image shows synthetic patterns",
-    realMeans: "Models agree this looks like a real photograph",
+    whatItDoes: "Three specialized AI detectors vote on synthetic patterns",
+    realMeans: "Models agree this is a real photograph",
     aiMeans: "Models detect AI generation signatures",
-    unclearMeans: "Models show disagreement or low confidence"
+    unclearMeans: "Models show disagreement"
+  },
+  ela: { 
+    name: "Error Level Analysis",
+    type: "Forensic Imaging",
+    whatItDoes: "Detects manipulation by analyzing compression error patterns",
+    realMeans: "Uniform compression throughout image",
+    aiMeans: "Inconsistent error levels suggest manipulation",
+    unclearMeans: "ELA patterns are ambiguous"
+  },
+  face: { 
+    name: "Face Anatomy Analysis",
+    type: "Biometric Forensics",
+    whatItDoes: "Checks facial symmetry, skin texture, and anatomical correctness",
+    realMeans: "Face appears anatomically natural",
+    aiMeans: "Detected facial anomalies typical of AI",
+    unclearMeans: "Face analysis inconclusive"
+  },
+  color: { 
+    name: "Color Distribution",
+    type: "Color Forensics",
+    whatItDoes: "Analyzes color histogram, saturation, and channel coherence",
+    realMeans: "Natural color distribution",
+    aiMeans: "Unnatural color patterns detected",
+    unclearMeans: "Color analysis inconclusive"
+  },
+  edge: { 
+    name: "Edge Coherence",
+    type: "Edge Analysis",
+    whatItDoes: "Checks edge sharpness consistency and boundary quality",
+    realMeans: "Natural edge characteristics",
+    aiMeans: "Inconsistent edges or floating objects",
+    unclearMeans: "Edge patterns unclear"
+  },
+  texture: { 
+    name: "Texture Analysis",
+    type: "Pattern Detection",
+    whatItDoes: "Detects texture repetition and copy-paste artifacts",
+    realMeans: "Natural texture variation",
+    aiMeans: "Detected repeating patterns",
+    unclearMeans: "Texture analysis inconclusive"
+  },
+  lighting: { 
+    name: "Lighting Consistency",
+    type: "Light Analysis",
+    whatItDoes: "Analyzes shadow direction and illumination coherence",
+    realMeans: "Consistent natural lighting",
+    aiMeans: "Lighting inconsistencies detected",
+    unclearMeans: "Lighting analysis inconclusive"
   },
   clip: { 
-    name: "Visual Semantics (CLIP)",
+    name: "Visual Semantics",
     type: "Semantic Analyzer",
-    whatItDoes: "Analyzes visual consistency and texture patterns using CLIP embeddings",
-    realMeans: "Natural semantic consistency throughout image",
-    aiMeans: "Detected semantic inconsistencies typical of AI",
-    unclearMeans: "Visual semantics are ambiguous"
+    whatItDoes: "Analyzes visual consistency using CLIP embeddings",
+    realMeans: "Natural semantic consistency",
+    aiMeans: "Semantic inconsistencies detected",
+    unclearMeans: "Visual semantics ambiguous"
   },
   jpeg: { 
-    name: "JPEG Compression Analysis",
-    type: "Compression Forensics",
-    whatItDoes: "Examines JPEG artifacts and compression patterns for manipulation signs",
-    realMeans: "Compression patterns match real camera output",
-    aiMeans: "Unusual compression artifacts detected",
-    unclearMeans: "Compression analysis inconclusive"
+    name: "Compression Analysis",
+    type: "JPEG Forensics",
+    whatItDoes: "Examines DCT coefficients and double compression",
+    realMeans: "Natural camera compression",
+    aiMeans: "Unusual compression artifacts",
+    unclearMeans: "Compression inconclusive"
   },
   metadata: { 
     name: "EXIF Metadata",
     type: "Metadata Detector",
-    whatItDoes: "Checks for camera information (EXIF data) that real cameras embed in photos",
-    realMeans: "Found camera info (model, date, settings)",
-    aiMeans: "No camera data found - common in AI images",
-    unclearMeans: "Limited or stripped camera data"
+    whatItDoes: "Checks for camera EXIF data embedded in photos",
+    realMeans: "Found camera info",
+    aiMeans: "No camera data found",
+    unclearMeans: "Limited metadata"
   },
   frequency: { 
     name: "Frequency Spectrum",
     type: "Signal Processing",
-    whatItDoes: "Analyzes frequency patterns including VAE artifacts from diffusion models",
-    realMeans: "Natural 1/f² frequency distribution",
-    aiMeans: "Detected AI-typical frequency artifacts",
-    unclearMeans: "Frequency patterns don't clearly indicate either"
+    whatItDoes: "Analyzes FFT patterns and VAE artifacts",
+    realMeans: "Natural 1/f² distribution",
+    aiMeans: "AI frequency artifacts",
+    unclearMeans: "Frequency unclear"
   },
   noise: { 
     name: "Noise Forensics",
     type: "Sensor Analysis",
-    whatItDoes: "Examines noise patterns, gradient consistency, and sensor signatures",
-    realMeans: "Natural camera sensor noise detected",
-    aiMeans: "Unnaturally smooth or synthetic noise pattern",
-    unclearMeans: "Noise pattern is ambiguous"
+    whatItDoes: "Examines sensor noise and gradient patterns",
+    realMeans: "Natural sensor noise",
+    aiMeans: "Synthetic noise pattern",
+    unclearMeans: "Noise ambiguous"
   },
 }
 
