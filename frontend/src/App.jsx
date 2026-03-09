@@ -4,12 +4,13 @@ import ResultPanel from "./components/ResultPanel"
 import BatchPanel from "./components/BatchPanel"
 import Header from "./components/Header"
 import "./index.css"
-//
+
 const API_URL = import.meta.env.VITE_API_URL || "https://rshalvi-letsverify-api.hf.space"
 
-// Sample images for demo
+// Sample images for demo - mix of real and AI-generated
 const SAMPLE_IMAGES = [
   { url: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=800", label: "Mountain (Real)", expected: "real" },
+  { url: "https://www.artificialintelligence-news.com/wp-content/uploads/sites/9/2022/08/dall-e-2-openai-ai-artificial-intelligence-digital-art-painting.jpg", label: "AI Art (DALL-E)", expected: "ai" },
   { url: "https://images.unsplash.com/photo-1518791841217-8f162f1e1131?w=800", label: "Cat (Real)", expected: "real" },
 ]
 
