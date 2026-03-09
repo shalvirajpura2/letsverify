@@ -216,6 +216,15 @@ export default function BatchPanel({ api_url }) {
                       <span className="batch-pending">{is_loading ? "Analyzing..." : "Waiting..."}</span>
                     )}
                   </div>
+                  {/* Always visible details button */}
+                  {res && (
+                    <button className="batch-details-btn" onClick={(e) => { e.stopPropagation(); open_detail(i); }}>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+                      </svg>
+                      View Details
+                    </button>
+                  )}
                 </div>
               )
             })}
@@ -315,7 +324,10 @@ function DetailModal({ result, preview, filename, on_close }) {
                 return (
                   <div key={key} className={`modal-signal ${status}`}>
                     <div className="modal-signal-header">
-                      <span className="modal-signal-name">{meta.name}</span>
+                      <div className="modal-signal-title">
+                        <span className="modal-signal-name">{meta.name}</span>
+                        <span className="modal-signal-type">{meta.type}</span>
+                      </div>
                       <span className={`modal-signal-score ${status}`}>{pct}%</span>
                     </div>
                     <p className="modal-signal-what">{meta.whatItDoes}</p>

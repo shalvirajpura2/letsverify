@@ -67,33 +67,33 @@ const VERDICT_CONFIG = {
 // Human-friendly signal explanations
 const SIGNAL_META = {
   ai_model: { 
-    name: "AI Pattern Check",
-    icon: "brain",
-    whatItDoes: "Scans for patterns that AI tools typically create",
-    realMeans: "No obvious AI patterns detected",
+    name: "AI Pattern Detection",
+    type: "Neural Network Model",
+    whatItDoes: "A trained AI model that scans for visual patterns typically found in AI-generated images",
+    realMeans: "No obvious AI generation patterns detected",
     aiMeans: "Found patterns common in AI-generated images",
     unclearMeans: "Some unusual patterns, but not definitively AI"
   },
   metadata: { 
-    name: "Camera Data Check",
-    icon: "camera",
-    whatItDoes: "Looks for camera information embedded in the image",
+    name: "EXIF Metadata Analysis",
+    type: "Metadata Detector",
+    whatItDoes: "Checks for camera information (EXIF data) that real cameras embed in photos",
     realMeans: "Found camera info (model, date, settings)",
     aiMeans: "No camera data found - common in AI images",
     unclearMeans: "Limited or stripped camera data"
   },
   frequency: { 
-    name: "Color Distribution",
-    icon: "spectrum",
-    whatItDoes: "Analyzes how colors and tones are distributed",
-    realMeans: "Natural color distribution typical of photos",
-    aiMeans: "Unusual color patterns that AI often produces",
-    unclearMeans: "Color patterns don't clearly indicate either"
+    name: "Frequency Analysis",
+    type: "Signal Processing",
+    whatItDoes: "Analyzes the frequency spectrum to detect unnatural color and tone distributions",
+    realMeans: "Natural frequency distribution typical of real photos",
+    aiMeans: "Unusual frequency patterns that AI often produces",
+    unclearMeans: "Frequency patterns don't clearly indicate either"
   },
   noise: { 
-    name: "Sensor Noise",
-    icon: "noise",
-    whatItDoes: "Checks for natural camera sensor noise",
+    name: "Noise Pattern Analysis",
+    type: "Sensor Noise Detector",
+    whatItDoes: "Examines the image for natural sensor noise that real cameras produce",
     realMeans: "Contains natural noise from a camera sensor",
     aiMeans: "Missing the natural noise real cameras produce",
     unclearMeans: "Noise pattern is ambiguous"
@@ -288,6 +288,7 @@ export default function ResultPanel({ result, loading, on_reset, compact = false
                 <div className="signal-top">
                   <div className="signal-info">
                     <span className="signal-name">{meta.name}</span>
+                    <span className="signal-type">{meta.type}</span>
                     <span className={`signal-status ${status}`}>
                       {status === "ai" ? "AI indicators" : status === "real" ? "Real indicators" : "Unclear"}
                     </span>
@@ -357,12 +358,15 @@ export default function ResultPanel({ result, loading, on_reset, compact = false
 // Make findings more human-readable
 function _humanize_finding(finding) {
   return finding
-    .replace(/EXIF/g, 'camera')
-    .replace(/metadata/gi, 'camera data')
+    .replace(/camera metadata/gi, 'camera data')
+    .replace(/EXIF metadata/gi, 'camera data')
+    .replace(/EXIF/g, 'camera data')
+    .replace(/metadata/gi, 'embedded data')
     .replace(/1\/f²/g, 'natural')
-    .replace(/spectral/gi, 'color')
+    .replace(/spectral/gi, 'frequency')
     .replace(/artifacts/gi, 'patterns')
     .replace(/borderline/gi, 'inconclusive')
+    .replace(/camera camera/gi, 'camera')
 }
 
 // Fallback: infer result_class from legacy "result" string
