@@ -2,12 +2,11 @@ import { useState, useCallback, useEffect } from "react"
 import UploadZone from "./components/UploadZone"
 import ResultPanel from "./components/ResultPanel"
 import BatchPanel from "./components/BatchPanel"
-import Header from "./components/Header"
 import "./index.css"
 
 const API_URL = import.meta.env.VITE_API_URL || "https://rshalvi-letsverify-api.hf.space"
 
-// Sample images for demo - mix of real and AI-generated
+// Sample images for demo
 const SAMPLE_IMAGES = [
   { url: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=800", label: "Mountain", type: "real" },
   { url: "https://replicate.delivery/pbxt/sWeZFxVsUjIvqLSc2JkUkGNwNJJoFuKeFeiLfyFOVJoypKhRA/out-0.png", label: "AI Landscape", type: "ai" },
@@ -15,33 +14,38 @@ const SAMPLE_IMAGES = [
 ]
 
 export default function App() {
-  const [mode, set_mode] = useState("single")
+  const [view, set_view] = useState("landing") // landing | tool
+  const [mode, set_mode] = useState(null) // null | single | multiple
   const [result, set_result] = useState(null)
   const [loading, set_loading] = useState(false)
   const [preview, set_preview] = useState(null)
-  const [api_status, set_api_status] = useState("checking") // checking | online | offline | waking
+  const [api_status, set_api_status] = useState("checking")
   const [is_demo, set_is_demo] = useState(false)
-  const [wake_time, set_wake_time] = useState(0)
 
-  // Check API health on mount
   useEffect(() => {
     check_api_health()
   }, [])
 
   const check_api_health = async () => {
     set_api_status("checking")
-    const start = Date.now()
     try {
       const res = await fetch(`${API_URL}/health`, { signal: AbortSignal.timeout(60000) })
-      if (res.ok) {
-        set_api_status("online")
-        set_wake_time(Math.round((Date.now() - start) / 1000))
-      } else {
-        set_api_status("offline")
-      }
+      set_api_status(res.ok ? "online" : "offline")
     } catch {
       set_api_status("offline")
     }
+  }
+
+  const start_tool = (selected_mode) => {
+    set_mode(selected_mode)
+    set_view("tool")
+  }
+
+  const back_to_landing = () => {
+    set_view("landing")
+    set_mode(null)
+    set_result(null)
+    set_preview(null)
   }
 
   const analyze_image = useCallback(async (file) => {
@@ -52,9 +56,7 @@ export default function App() {
     reader.onload = (e) => set_preview(e.target.result)
     reader.readAsDataURL(file)
     
-    if (api_status !== "online") {
-      set_api_status("waking")
-    }
+    if (api_status !== "online") set_api_status("waking")
     
     try {
       const form = new FormData()
@@ -82,7 +84,6 @@ export default function App() {
       const response = await fetch(url)
       const blob = await response.blob()
       const file = new File([blob], filename, { type: blob.type })
-      
       const form = new FormData()
       form.append("file", file)
       const res = await fetch(`${API_URL}/detect`, { method: "POST", body: form })
@@ -100,21 +101,33 @@ export default function App() {
 
   const reset = () => { set_result(null); set_preview(null); set_is_demo(false) }
 
+  // Landing Page View
+  if (view === "landing") {
+    return (
+      <div className="app landing-app">
+        <LandingHeader />
+        <main className="landing-main">
+          <HeroSection on_start={start_tool} />
+          <DemoSection />
+          <ModeSelector on_select={start_tool} />
+          <FeaturesSection />
+          <TrustSection />
+          <CTASection on_start={start_tool} />
+        </main>
+        <LandingFooter />
+      </div>
+    )
+  }
+
+  // Tool View
   return (
-    <div className="app">
-      <Header mode={mode} set_mode={set_mode} />
+    <div className="app tool-app">
+      <ToolHeader mode={mode} set_mode={set_mode} on_back={back_to_landing} />
       
-      {/* API Status Banner */}
-      {api_status === "checking" && (
-        <div className="status-banner checking">
-          <span className="status-dot pulse"></span>
-          Connecting to analysis server...
-        </div>
-      )}
       {api_status === "waking" && (
         <div className="status-banner waking">
           <span className="status-dot pulse"></span>
-          Waking up server (free tier cold start ~30-60s)...
+          Waking up server (free tier ~30-60s)...
         </div>
       )}
       {api_status === "offline" && (
@@ -125,13 +138,11 @@ export default function App() {
         </div>
       )}
       
-      <main className="main">
+      <main className="main tool-main">
         {mode === "single" ? (
           <div className="single-layout">
             <div className="left-col">
               <UploadZone on_file={analyze_image} loading={loading} preview={preview} on_reset={reset} />
-              
-              {/* Sample Images */}
               {!preview && !loading && (
                 <div className="sample-section">
                   <p className="sample-label">Or try a sample image:</p>
@@ -141,7 +152,6 @@ export default function App() {
                         key={i} 
                         className="sample-btn"
                         onClick={() => analyze_url(img.url, img.label)}
-                        aria-label={`Test with ${img.label} (${img.type === 'ai' ? 'AI Generated' : 'Real Photo'})`}
                       >
                         <div className="sample-img-wrap">
                           <img src={img.url} alt={img.label} className="sample-thumb" loading="lazy" />
@@ -156,157 +166,263 @@ export default function App() {
                 </div>
               )}
             </div>
-            
             <div className="right-col">
-              {(result || loading) && (
+              {(result || loading) ? (
                 <>
                   {is_demo && (
                     <div className="demo-banner">
-                      Demo Mode — Server temporarily unavailable. Displaying simulated results for demonstration purposes.
+                      Demo Mode — Displaying simulated results.
                     </div>
                   )}
                   <ResultPanel result={result} loading={loading} />
                 </>
+              ) : (
+                <ToolSidebar />
               )}
-              {!result && !loading && <HeroText />}
             </div>
           </div>
         ) : (
           <BatchPanel api_url={API_URL} />
         )}
-        
-        {/* Landing Page Sections */}
-        {!result && !loading && mode === "single" && (
-          <>
-            <QuickSteps />
-            <HowItWorks />
-            <BetaNotice />
-            <TrustIndicators />
-          </>
-        )}
       </main>
-      <Footer />
     </div>
   )
 }
 
-function HeroText() {
+// ═══════════════════════════════════════════════════════════════
+// LANDING PAGE COMPONENTS
+// ═══════════════════════════════════════════════════════════════
+
+function LandingHeader() {
   return (
-    <div className="hero-text">
-      <div className="hero-badge">
-        <span className="badge-dot"></span>
-        Free AI Detection Tool
+    <header className="landing-header">
+      <div className="landing-header-inner">
+        <div className="logo">
+          <span className="logo-mark">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+          </span>
+          <span className="logo-text">LetsVerify</span>
+        </div>
+        <nav className="landing-nav">
+          <a href="#features">Features</a>
+          <a href="#how-it-works">How It Works</a>
+          <a href="https://github.com/shalvirajpura2/letsverify" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </nav>
       </div>
-      <h1 className="hero-title">
-        Is this image <em>real</em> or <em>AI-generated?</em>
-      </h1>
-      <p className="hero-sub">
-        Upload any image and get an instant analysis. Our tool examines 4 different signals 
-        to tell you whether an image was created by AI or captured by a real camera.
-      </p>
-      <div className="hero-features">
-        <div className="feature-item">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
-          No sign-up required
-        </div>
-        <div className="feature-item">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
-          100% free to use
-        </div>
-        <div className="feature-item">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
-          Privacy-first (images not stored)
-        </div>
-      </div>
-    </div>
+    </header>
   )
 }
 
-function QuickSteps() {
+function HeroSection({ on_start }) {
   return (
-    <section className="quick-steps">
-      <div className="steps-header">
-        <h2 className="steps-title">How to Use</h2>
-        <p className="steps-sub">Three simple steps to verify any image</p>
+    <section className="hero-section">
+      <div className="hero-bg">
+        <div className="hero-gradient"></div>
+        <div className="hero-grid"></div>
+        <div className="hero-glow"></div>
       </div>
-      <div className="steps-grid">
-        <div className="step-card">
-          <div className="step-number">1</div>
-          <h3 className="step-name">Upload Image</h3>
-          <p className="step-desc">Drag and drop or click to select any JPG, PNG, or WebP image</p>
+      
+      <div className="hero-content">
+        <div className="hero-badge-wrap">
+          <span className="hero-badge">
+            <span className="badge-dot"></span>
+            Free & Open Source
+          </span>
         </div>
-        <div className="step-card">
-          <div className="step-number">2</div>
-          <h3 className="step-name">AI Analysis</h3>
-          <p className="step-desc">Our system runs 4 different detection methods in parallel</p>
-        </div>
-        <div className="step-card">
-          <div className="step-number">3</div>
-          <h3 className="step-name">Get Results</h3>
-          <p className="step-desc">Receive a detailed breakdown with confidence scores</p>
-        </div>
-      </div>
-    </section>
-  )
-}
-
-function BetaNotice() {
-  return (
-    <section className="beta-notice">
-      <div className="beta-notice-icon">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <circle cx="12" cy="12" r="10"/>
-          <line x1="12" y1="8" x2="12" y2="12"/>
-          <line x1="12" y1="16" x2="12.01" y2="16"/>
-        </svg>
-      </div>
-      <div className="beta-notice-content">
-        <h3 className="beta-notice-title">Currently in Beta</h3>
-        <p className="beta-notice-text">
-          This tool is still in development. While we work hard on accuracy, no AI detector is 100% reliable. 
-          Use results as a helpful guide, not definitive proof. We are improving every day based on your feedback.
+        
+        <h1 className="hero-headline">
+          Detect <span className="text-gradient">AI-Generated</span> Images<br />
+          in Seconds
+        </h1>
+        
+        <p className="hero-description">
+          Upload any image and instantly know if it was created by AI or captured by a real camera. 
+          Powered by 4 independent detection methods for accurate results.
         </p>
+        
+        <div className="hero-cta-group">
+          <button className="cta-primary" onClick={() => on_start("single")}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            Start Analyzing
+          </button>
+          <a href="#how-it-works" className="cta-secondary">
+            Learn More
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M7 17l9.2-9.2M17 17V7H7"/>
+            </svg>
+          </a>
+        </div>
+        
+        <div className="hero-stats">
+          <div className="stat">
+            <span className="stat-value">4</span>
+            <span className="stat-label">Detection Methods</span>
+          </div>
+          <div className="stat-divider"></div>
+          <div className="stat">
+            <span className="stat-value">100%</span>
+            <span className="stat-label">Free Forever</span>
+          </div>
+          <div className="stat-divider"></div>
+          <div className="stat">
+            <span className="stat-value">0</span>
+            <span className="stat-label">Data Stored</span>
+          </div>
+        </div>
       </div>
     </section>
   )
 }
 
-function HowItWorks() {
-  const signals = [
+function DemoSection() {
+  return (
+    <section className="demo-section">
+      <div className="demo-container">
+        <div className="demo-card real">
+          <div className="demo-img-wrap">
+            <img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=600" alt="Real photograph" />
+            <div className="demo-overlay">
+              <span className="demo-verdict real">Real Photo</span>
+              <span className="demo-confidence">89% Confidence</span>
+            </div>
+          </div>
+          <div className="demo-label">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+              <circle cx="12" cy="13" r="4"/>
+            </svg>
+            Camera Photo
+          </div>
+        </div>
+        
+        <div className="demo-vs">VS</div>
+        
+        <div className="demo-card ai">
+          <div className="demo-img-wrap">
+            <img src="https://replicate.delivery/pbxt/sWeZFxVsUjIvqLSc2JkUkGNwNJJoFuKeFeiLfyFOVJoypKhRA/out-0.png" alt="AI generated" />
+            <div className="demo-overlay">
+              <span className="demo-verdict ai">AI Generated</span>
+              <span className="demo-confidence">94% Confidence</span>
+            </div>
+          </div>
+          <div className="demo-label">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2M7 14a1 1 0 1 0 0 2 1 1 0 0 0 0-2m10 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2"/>
+            </svg>
+            AI Generated
+          </div>
+        </div>
+      </div>
+      <p className="demo-caption">See the difference? Our tool catches what your eyes might miss.</p>
+    </section>
+  )
+}
+
+function ModeSelector({ on_select }) {
+  return (
+    <section className="mode-section" id="how-it-works">
+      <div className="section-intro">
+        <span className="section-label">Choose Your Mode</span>
+        <h2 className="section-headline">How do you want to analyze?</h2>
+        <p className="section-desc">Select the option that fits your needs</p>
+      </div>
+      
+      <div className="mode-cards">
+        <button className="mode-card" onClick={() => on_select("single")}>
+          <div className="mode-icon">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <rect x="3" y="3" width="18" height="18" rx="2"/>
+              <circle cx="8.5" cy="8.5" r="1.5"/>
+              <path d="M21 15l-5-5L5 21"/>
+            </svg>
+          </div>
+          <h3 className="mode-title">Single Image</h3>
+          <p className="mode-desc">Upload one image and get a detailed forensic report with confidence scores for each detection method.</p>
+          <div className="mode-features">
+            <span>Detailed breakdown</span>
+            <span>4 analysis methods</span>
+            <span>Instant results</span>
+          </div>
+          <span className="mode-cta">
+            Analyze Single Image
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M5 12h14M12 5l7 7-7 7"/>
+            </svg>
+          </span>
+        </button>
+        
+        <button className="mode-card" onClick={() => on_select("multiple")}>
+          <div className="mode-icon">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <rect x="2" y="2" width="8" height="8" rx="1"/>
+              <rect x="14" y="2" width="8" height="8" rx="1"/>
+              <rect x="2" y="14" width="8" height="8" rx="1"/>
+              <rect x="14" y="14" width="8" height="8" rx="1"/>
+            </svg>
+          </div>
+          <h3 className="mode-title">Multiple Images</h3>
+          <p className="mode-desc">Upload up to 20 images at once and quickly scan them all. Perfect for bulk verification.</p>
+          <div className="mode-features">
+            <span>Up to 20 images</span>
+            <span>Quick overview</span>
+            <span>Batch processing</span>
+          </div>
+          <span className="mode-cta">
+            Analyze Multiple Images
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M5 12h14M12 5l7 7-7 7"/>
+            </svg>
+          </span>
+        </button>
+      </div>
+    </section>
+  )
+}
+
+function FeaturesSection() {
+  const features = [
     { 
-      icon: <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>,
+      icon: <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>,
       title: "AI Detection Model", 
-      desc: "Trained neural network that recognizes patterns unique to AI-generated images" 
+      desc: "Neural network trained on millions of images to recognize AI-generated patterns" 
     },
     { 
-      icon: <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>,
-      title: "Metadata Check", 
-      desc: "Examines hidden camera data that real photos contain but AI images typically lack" 
+      icon: <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>,
+      title: "Metadata Analysis", 
+      desc: "Examines EXIF data, camera info, and hidden properties that reveal image origins" 
     },
     { 
-      icon: <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 3v18h18"/><path d="M18.7 8l-5.1 5.2-2.8-2.7L7 14.3"/></svg>,
+      icon: <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 3v18h18"/><path d="M18.7 8l-5.1 5.2-2.8-2.7L7 14.3"/></svg>,
       title: "Frequency Analysis", 
-      desc: "Detects invisible patterns in color frequencies that AI tools often produce" 
+      desc: "Detects spectral patterns in color frequencies unique to AI generation tools" 
     },
     { 
-      icon: <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>,
+      icon: <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>,
       title: "Noise Analysis", 
-      desc: "Checks for natural camera sensor noise that real photographs always have" 
+      desc: "Checks for natural camera sensor noise patterns that real photos always contain" 
     },
   ]
   
   return (
-    <section className="how-section">
-      <div className="section-header">
-        <h2 className="section-title">What We Analyze</h2>
-        <p className="section-sub">Four independent methods working together for accurate results</p>
+    <section className="features-section" id="features">
+      <div className="section-intro">
+        <span className="section-label">Four Independent Methods</span>
+        <h2 className="section-headline">How We Detect AI Images</h2>
+        <p className="section-desc">We don't rely on just one method. Our tool combines 4 different approaches for maximum accuracy.</p>
       </div>
-      <div className="how-grid">
-        {signals.map((s, i) => (
-          <div key={i} className="how-card">
-            <div className="how-icon">{s.icon}</div>
-            <h3 className="how-card-title">{s.title}</h3>
-            <p className="how-card-desc">{s.desc}</p>
+      
+      <div className="features-grid">
+        {features.map((f, i) => (
+          <div key={i} className="feature-card">
+            <div className="feature-icon">{f.icon}</div>
+            <h3 className="feature-title">{f.title}</h3>
+            <p className="feature-desc">{f.desc}</p>
           </div>
         ))}
       </div>
@@ -314,47 +430,66 @@ function HowItWorks() {
   )
 }
 
-function TrustIndicators() {
-  const items = [
-    {
-      icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>,
-      title: "Privacy First",
-      desc: "Images are analyzed and immediately discarded. We never store your uploads."
-    },
-    {
-      icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>,
-      title: "Open Source",
-      desc: "Full transparency. Review our code on GitHub anytime."
-    },
-    {
-      icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>,
-      title: "Community Driven",
-      desc: "Have feedback? We actively respond to issues and suggestions."
-    }
-  ]
-  
+function TrustSection() {
   return (
-    <section className="trust-section" aria-labelledby="trust-heading">
-      <h2 id="trust-heading" className="sr-only">Why Trust Us</h2>
-      <div className="trust-grid">
-        {items.map((item, i) => (
-          <article key={i} className="trust-item">
-            <div className="trust-icon" aria-hidden="true">{item.icon}</div>
-            <div className="trust-text">
-              <h3>{item.title}</h3>
-              <p>{item.desc}</p>
-            </div>
-          </article>
-        ))}
+    <section className="trust-section-landing">
+      <div className="trust-items">
+        <div className="trust-item-landing">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+          <div>
+            <h4>Privacy First</h4>
+            <p>Images analyzed in memory, never saved</p>
+          </div>
+        </div>
+        <div className="trust-item-landing">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+          <div>
+            <h4>100% Open Source</h4>
+            <p>Full transparency, audit our code</p>
+          </div>
+        </div>
+        <div className="trust-item-landing">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+          </svg>
+          <div>
+            <h4>No Sign-up Required</h4>
+            <p>Just upload and analyze instantly</p>
+          </div>
+        </div>
       </div>
     </section>
   )
 }
 
-function Footer() {
+function CTASection({ on_start }) {
   return (
-    <footer className="footer">
-      <div className="footer-inner">
+    <section className="cta-section">
+      <div className="cta-content">
+        <h2 className="cta-headline">Ready to verify your first image?</h2>
+        <p className="cta-desc">It takes just seconds. Upload an image and see the magic happen.</p>
+        <div className="cta-buttons">
+          <button className="cta-primary large" onClick={() => on_start("single")}>
+            Start Free Analysis
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M5 12h14M12 5l7 7-7 7"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function LandingFooter() {
+  return (
+    <footer className="landing-footer">
+      <div className="landing-footer-inner">
         <div className="footer-brand">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2.5">
             <polyline points="20 6 9 17 4 12"></polyline>
@@ -362,21 +497,96 @@ function Footer() {
           <span>LetsVerify</span>
         </div>
         <div className="footer-links">
-          <a href="https://github.com/shalvirajpura2/letsverify" target="_blank" rel="noopener noreferrer">GitHub</a>
-          <span className="footer-dot"></span>
-          <a href="https://github.com/shalvirajpura2/letsverify/issues" target="_blank" rel="noopener noreferrer">Report Bug</a>
-          <span className="footer-dot"></span>
-          <a href="https://github.com/shalvirajpura2/letsverify/discussions" target="_blank" rel="noopener noreferrer">Feedback</a>
+          <a href="https://github.com/shalvirajpura2/letsverify" target="_blank">GitHub</a>
+          <a href="https://github.com/shalvirajpura2/letsverify/issues" target="_blank">Report Bug</a>
+          <a href="https://github.com/shalvirajpura2/letsverify/discussions" target="_blank">Feedback</a>
         </div>
-        <p className="footer-disclaimer">
-          Results are informational only. Not definitive proof of authenticity.
-        </p>
+        <p className="footer-note">Open source AI image detection. Results are informational only.</p>
       </div>
     </footer>
   )
 }
 
-// Demo fallback — cycles through different verdicts by filename hash
+// ═══════════════════════════════════════════════════════════════
+// TOOL VIEW COMPONENTS
+// ═══════════════════════════════════════════════════════════════
+
+function ToolHeader({ mode, set_mode, on_back }) {
+  return (
+    <header className="tool-header">
+      <button className="back-btn" onClick={on_back}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M19 12H5M12 19l-7-7 7-7"/>
+        </svg>
+        Back
+      </button>
+      
+      <div className="tool-nav">
+        <button 
+          className={`tool-nav-btn ${mode === "single" ? "active" : ""}`}
+          onClick={() => set_mode("single")}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <rect x="3" y="3" width="18" height="18" rx="2"/>
+          </svg>
+          Single
+        </button>
+        <button 
+          className={`tool-nav-btn ${mode === "multiple" ? "active" : ""}`}
+          onClick={() => set_mode("multiple")}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
+            <rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>
+          </svg>
+          Multiple
+        </button>
+      </div>
+      
+      <a 
+        href="https://github.com/shalvirajpura2/letsverify" 
+        target="_blank" 
+        rel="noopener noreferrer" 
+        className="star-btn"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 .587l3.668 7.568 8.332 1.151-6.064 5.828 1.48 8.279-7.416-3.967-7.417 3.967 1.481-8.279-6.064-5.828 8.332-1.151z"/>
+        </svg>
+        <span>Star</span>
+      </a>
+    </header>
+  )
+}
+
+function ToolSidebar() {
+  return (
+    <div className="tool-sidebar">
+      <div className="sidebar-icon">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+      </div>
+      <h3 className="sidebar-title">Upload an image to analyze</h3>
+      <p className="sidebar-desc">
+        Drag & drop or click the upload area on the left. 
+        We'll analyze it using 4 different detection methods.
+      </p>
+      <div className="sidebar-methods">
+        <span>AI Model</span>
+        <span>Metadata</span>
+        <span>Frequency</span>
+        <span>Noise</span>
+      </div>
+    </div>
+  )
+}
+
+// ═══════════════════════════════════════════════════════════════
+// DEMO FALLBACK
+// ═══════════════════════════════════════════════════════════════
+
 function demo_result(filename) {
   const hash = filename.split("").reduce((a, c) => a + c.charCodeAt(0), 0)
   const bucket = hash % 4
