@@ -5,7 +5,7 @@ import BatchPanel from "./components/BatchPanel"
 import Header from "./components/Header"
 import "./index.css"
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000"
+const API_URL = import.meta.env.VITE_API_URL || "https://rshalvi-letsverify-api.hf.space"
 
 // Sample images for demo
 const SAMPLE_IMAGES = [
