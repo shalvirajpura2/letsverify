@@ -9,10 +9,12 @@ const ANALYSIS_STEPS = [
   { text: "Checking edge coherence...", duration: 600 },
   { text: "Detecting texture patterns...", duration: 700 },
   { text: "Analyzing lighting consistency...", duration: 600 },
+  { text: "Checking C2PA provenance...", duration: 500 },
+  { text: "Scanning for watermarks...", duration: 700 },
   { text: "Running CLIP semantic analysis...", duration: 800 },
   { text: "Analyzing compression artifacts...", duration: 500 },
   { text: "Extracting EXIF metadata...", duration: 400 },
-  { text: "Fusing 12 forensic signals...", duration: 800 },
+  { text: "Fusing 14 forensic signals...", duration: 800 },
 ]
 
 // Maps result_class from backend to display config
@@ -148,6 +150,23 @@ const SIGNAL_META = {
     realMeans: "Found camera info",
     aiMeans: "No camera data found",
     unclearMeans: "Limited metadata"
+  },
+  c2pa: { 
+    name: "C2PA Provenance",
+    type: "Content Credentials",
+    whatItDoes: "Checks for Content Authenticity Initiative markers",
+    realMeans: "Verified provenance found",
+    aiMeans: "No provenance or AI tool detected",
+    unclearMeans: "Provenance unclear"
+  },
+  watermark: { 
+    name: "Watermark Detection",
+    type: "Steganography",
+    whatItDoes: "Detects invisible AI watermarks like SynthID",
+    realMeans: "No hidden watermarks",
+    aiMeans: "AI watermark patterns detected",
+    unclearMeans: "Watermark analysis inconclusive"
+  },
   },
   frequency: { 
     name: "Frequency Spectrum",

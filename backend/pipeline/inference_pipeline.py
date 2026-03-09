@@ -12,22 +12,26 @@ from detectors.color_detector import analyze_color
 from detectors.edge_detector import analyze_edges
 from detectors.texture_detector import analyze_texture
 from detectors.lighting_detector import analyze_lighting
+from detectors.c2pa_detector import analyze_c2pa
+from detectors.watermark_detector import analyze_watermarks
 
 logger = logging.getLogger(__name__)
 
 _BASE_WEIGHTS = {
-    "ai_model":  0.28,
-    "ela":       0.12,
-    "face":      0.10,
-    "color":     0.08,
-    "edge":      0.07,
-    "texture":   0.07,
-    "lighting":  0.06,
-    "clip":      0.06,
+    "ai_model":  0.24,
+    "ela":       0.10,
+    "face":      0.08,
+    "color":     0.06,
+    "edge":      0.06,
+    "texture":   0.06,
+    "lighting":  0.05,
+    "clip":      0.05,
     "jpeg":      0.04,
-    "metadata":  0.06,
+    "metadata":  0.05,
     "frequency": 0.04,
     "noise":     0.02,
+    "c2pa":      0.08,
+    "watermark": 0.07,
 }
 
 _VERDICT_THRESHOLDS = [
@@ -58,8 +62,10 @@ async def run_pipeline(image_bytes: bytes, filename: str) -> dict:
             loop.run_in_executor(None, analyze_metadata, image_bytes),
             loop.run_in_executor(None, analyze_frequency, image_bytes),
             loop.run_in_executor(None, analyze_noise, image_bytes),
+            loop.run_in_executor(None, analyze_c2pa, image_bytes),
+            loop.run_in_executor(None, analyze_watermarks, image_bytes),
         )
-        ai_model, ela, face, color, edge, texture, lighting, clip, jpeg, metadata, frequency, noise = results
+        ai_model, ela, face, color, edge, texture, lighting, clip, jpeg, metadata, frequency, noise, c2pa, watermark = results
     except Exception as e:
         logger.error(f"pipeline error for {filename}: {e}")
         return {
@@ -82,6 +88,8 @@ async def run_pipeline(image_bytes: bytes, filename: str) -> dict:
         "metadata":  metadata,
         "frequency": frequency,
         "noise":     noise,
+        "c2pa":      c2pa,
+        "watermark": watermark,
     }
 
     weights = dict(_BASE_WEIGHTS)
