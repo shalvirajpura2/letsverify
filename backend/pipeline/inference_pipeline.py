@@ -138,14 +138,65 @@ async def run_pipeline(image_bytes: bytes, filename: str) -> dict:
     if total > 0:
         weights = {k: v / total for k, v in weights.items()}
     
+    # CONFIDENCE-WEIGHTED FUSION
+    # Signals with confident scores (far from 0.5) get boosted weight
+    confidence_boost = {}
+    for k in weights:
+        sig = signals.get(k, {})
+        sig_score = sig.get("score")
+        if sig_score is not None:
+            # How far from uncertain (0.5)
+            confidence = abs(sig_score - 0.5) * 2  # 0 to 1
+            # Boost confident signals, reduce uncertain ones
+            if confidence > 0.4:
+                confidence_boost[k] = 1.0 + confidence * 0.5  # up to 1.5x
+            elif confidence < 0.15:
+                confidence_boost[k] = 0.6  # reduce uncertain signals
+            else:
+                confidence_boost[k] = 1.0
+        else:
+            confidence_boost[k] = 1.0
+    
+    # Apply confidence boost to weights
+    boosted_weights = {k: v * confidence_boost.get(k, 1.0) for k, v in weights.items()}
+    boost_total = sum(boosted_weights.values())
+    if boost_total > 0:
+        boosted_weights = {k: v / boost_total for k, v in boosted_weights.items()}
+    
     fused_score = 0.0
     active_signals = 0
-    for k, w in weights.items():
+    for k, w in boosted_weights.items():
         sig = signals.get(k, {})
         sig_score = sig.get("score")
         if sig_score is not None and w > 0:
             fused_score += w * sig_score
             active_signals += 1
+    
+    # ANCHOR LOGIC: When AI model is confident and forensics are uncertain
+    ai_score = ai_model.get("score", 0.5)
+    ai_confident = not model_low_conf and abs(ai_score - 0.5) > 0.25
+    
+    if ai_confident and model_available:
+        # Calculate forensic average
+        forensic_scores_for_anchor = []
+        for k in ["ela", "texture", "edge", "color", "lighting", "frequency"]:
+            sig = signals.get(k, {})
+            if "error" not in sig and sig.get("score") is not None:
+                forensic_scores_for_anchor.append(sig["score"])
+        
+        if forensic_scores_for_anchor:
+            forensic_avg = sum(forensic_scores_for_anchor) / len(forensic_scores_for_anchor)
+            forensic_confident = abs(forensic_avg - 0.5) > 0.15
+            
+            # If forensics are uncertain but AI model is confident, anchor to AI model
+            if not forensic_confident:
+                # Blend more toward AI model (70% AI, 30% fused)
+                fused_score = 0.7 * ai_score + 0.3 * fused_score
+            # If both agree, boost confidence
+            elif (ai_score > 0.5 and forensic_avg > 0.5) or (ai_score < 0.5 and forensic_avg < 0.5):
+                # Both point same direction - boost
+                avg_direction = (ai_score + forensic_avg) / 2
+                fused_score = 0.4 * avg_direction + 0.6 * fused_score
     
     fused_score = float(max(0.02, min(0.98, fused_score)))
     

@@ -13,14 +13,20 @@ _models = {}
 _processors = {}
 _device = None
 
-_TEMPERATURE = 1.5
-_ENTROPY_THRESHOLD = 0.70
+_TEMPERATURE = 1.3
+_ENTROPY_THRESHOLD = 0.65
 _MIN_SIZE = 64
 
+# Better model ensemble with diverse architectures
 _MODEL_CONFIGS = [
-    {"name": "umm-maybe/AI-image-detector", "weight": 0.4, "ai_idx": 0},
-    {"name": "Organika/sdxl-detector", "weight": 0.35, "ai_idx": 1},
-    {"name": "Nahrawy/AIorNot", "weight": 0.25, "ai_idx": 1},
+    # Primary detector - high accuracy on modern AI
+    {"name": "umm-maybe/AI-image-detector", "weight": 0.30, "ai_idx": 0},
+    # SDXL/Midjourney specialist
+    {"name": "Organika/sdxl-detector", "weight": 0.25, "ai_idx": 1},
+    # General AI detector
+    {"name": "Nahrawy/AIorNot", "weight": 0.20, "ai_idx": 1},
+    # Additional detector for robustness
+    {"name": "cmckinle/sdxl-flux-detector", "weight": 0.25, "ai_idx": 1},
 ]
 
 
@@ -110,8 +116,35 @@ def analyze_ai_model(image_bytes: bytes) -> dict:
                 "error": "no_models_available"
             }
         
+        # Smart fusion: boost confident predictions
         weights_normalized = [r["weight"] / total_weight for r in results]
-        ai_prob = sum(r["prob"] * w for r, w in zip(results, weights_normalized))
+        
+        # Calculate confidence-weighted score
+        # Give more weight to models that are confident (far from 0.5)
+        confidence_weights = []
+        for r in results:
+            conf = abs(r["prob"] - 0.5) * 2  # 0 to 1 confidence
+            confidence_weights.append(conf + 0.3)  # min 0.3 base weight
+        
+        # Combine base weights with confidence
+        combined_weights = [
+            w * c for w, c in zip(weights_normalized, confidence_weights)
+        ]
+        total_combined = sum(combined_weights)
+        final_weights = [w / total_combined for w in combined_weights]
+        
+        ai_prob = sum(r["prob"] * w for r, w in zip(results, final_weights))
+        
+        # Majority voting boost: if most models agree strongly, boost confidence
+        high_ai_count = sum(1 for r in results if r["prob"] > 0.65)
+        high_real_count = sum(1 for r in results if r["prob"] < 0.35)
+        
+        if high_ai_count >= len(results) * 0.7:
+            # Strong AI consensus - boost toward AI
+            ai_prob = min(0.95, ai_prob * 1.15 + 0.05)
+        elif high_real_count >= len(results) * 0.7:
+            # Strong real consensus - boost toward real
+            ai_prob = max(0.05, ai_prob * 0.85 - 0.05)
         
         variance = sum(w * (r["prob"] - ai_prob)**2 for r, w in zip(results, weights_normalized))
         disagreement = np.sqrt(variance)
@@ -119,17 +152,17 @@ def analyze_ai_model(image_bytes: bytes) -> dict:
         raw_entropy = -sum(p * np.log(p + 1e-12) for p in [ai_prob, 1 - ai_prob])
         norm_entropy = raw_entropy / np.log(2)
         
-        low_confidence = norm_entropy > _ENTROPY_THRESHOLD or disagreement > 0.25
+        low_confidence = norm_entropy > _ENTROPY_THRESHOLD or disagreement > 0.28
         
         if low_confidence:
             signal = "models disagree or uncertain"
-        elif ai_prob > 0.80:
+        elif ai_prob > 0.85:
             signal = "strong AI generation indicators"
-        elif ai_prob > 0.60:
+        elif ai_prob > 0.65:
             signal = "likely AI generated"
-        elif ai_prob < 0.20:
+        elif ai_prob < 0.15:
             signal = "strong real photo indicators"
-        elif ai_prob < 0.40:
+        elif ai_prob < 0.35:
             signal = "likely real photograph"
         else:
             signal = "inconclusive"
