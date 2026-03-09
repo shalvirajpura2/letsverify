@@ -184,6 +184,29 @@ export default function ResultPanel({ result, loading }) {
         {cfg.desc}
       </div>
 
+      {/* Share/Copy Result */}
+      <div className="result-actions">
+        <button 
+          className="action-btn"
+          onClick={() => {
+            const text = `LetsVerify Analysis: ${cfg.label} (${Math.round((result.confidence ?? 0.5) * 100)}% AI probability)\n\nFindings:\n${(result.verdict || []).map(v => `• ${v}`).join('\n')}\n\nAnalyze your images at: ${window.location.origin}`
+            navigator.clipboard.writeText(text).then(() => {
+              const btn = document.querySelector('.action-btn')
+              btn.classList.add('copied')
+              setTimeout(() => btn.classList.remove('copied'), 2000)
+            })
+          }}
+          aria-label="Copy results to clipboard"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+          </svg>
+          <span className="btn-text">Copy Result</span>
+          <span className="btn-copied">Copied!</span>
+        </button>
+      </div>
+
       {/* Model availability note */}
       {result.model_available === false && (
         <div className="model-note">

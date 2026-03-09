@@ -9,9 +9,9 @@ const API_URL = import.meta.env.VITE_API_URL || "https://rshalvi-letsverify-api.
 
 // Sample images for demo - mix of real and AI-generated
 const SAMPLE_IMAGES = [
-  { url: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=800", label: "Mountain (Real)", expected: "real" },
-  { url: "https://www.artificialintelligence-news.com/wp-content/uploads/sites/9/2022/08/dall-e-2-openai-ai-artificial-intelligence-digital-art-painting.jpg", label: "AI Art (DALL-E)", expected: "ai" },
-  { url: "https://images.unsplash.com/photo-1518791841217-8f162f1e1131?w=800", label: "Cat (Real)", expected: "real" },
+  { url: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=800", label: "Mountain", type: "real" },
+  { url: "https://www.artificialintelligence-news.com/wp-content/uploads/sites/9/2022/08/dall-e-2-openai-ai-artificial-intelligence-digital-art-painting.jpg", label: "Landscape Art", type: "ai" },
+  { url: "https://images.unsplash.com/photo-1518791841217-8f162f1e1131?w=800", label: "Cat Portrait", type: "real" },
 ]
 
 export default function App() {
@@ -134,15 +134,21 @@ export default function App() {
               {/* Sample Images */}
               {!preview && !loading && (
                 <div className="sample-section">
-                  <p className="sample-label">or try a sample image</p>
+                  <p className="sample-label">Or try a sample image:</p>
                   <div className="sample-grid">
                     {SAMPLE_IMAGES.map((img, i) => (
                       <button 
                         key={i} 
                         className="sample-btn"
                         onClick={() => analyze_url(img.url, img.label)}
+                        aria-label={`Test with ${img.label} (${img.type === 'ai' ? 'AI Generated' : 'Real Photo'})`}
                       >
-                        <img src={img.url} alt={img.label} className="sample-thumb" />
+                        <div className="sample-img-wrap">
+                          <img src={img.url} alt={img.label} className="sample-thumb" loading="lazy" />
+                          <span className={`sample-type-badge ${img.type}`}>
+                            {img.type === 'ai' ? 'AI' : 'Real'}
+                          </span>
+                        </div>
                         <span className="sample-name">{img.label}</span>
                       </button>
                     ))}
@@ -309,36 +315,37 @@ function HowItWorks() {
 }
 
 function TrustIndicators() {
+  const items = [
+    {
+      icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>,
+      title: "Privacy First",
+      desc: "Images are analyzed and immediately discarded. We never store your uploads."
+    },
+    {
+      icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>,
+      title: "Open Source",
+      desc: "Full transparency. Review our code on GitHub anytime."
+    },
+    {
+      icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>,
+      title: "Community Driven",
+      desc: "Have feedback? We actively respond to issues and suggestions."
+    }
+  ]
+  
   return (
-    <section className="trust-section">
+    <section className="trust-section" aria-labelledby="trust-heading">
+      <h2 id="trust-heading" className="sr-only">Why Trust Us</h2>
       <div className="trust-grid">
-        <div className="trust-item">
-          <div className="trust-icon">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          </div>
-          <div className="trust-text">
-            <strong>Privacy First</strong>
-            <span>Images are analyzed and immediately discarded. We never store your uploads.</span>
-          </div>
-        </div>
-        <div className="trust-item">
-          <div className="trust-icon">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          </div>
-          <div className="trust-text">
-            <strong>Open Source</strong>
-            <span>Full transparency. Review our code on GitHub anytime.</span>
-          </div>
-        </div>
-        <div className="trust-item">
-          <div className="trust-icon">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-          </div>
-          <div className="trust-text">
-            <strong>Community Driven</strong>
-            <span>Have feedback? We actively respond to issues and suggestions.</span>
-          </div>
-        </div>
+        {items.map((item, i) => (
+          <article key={i} className="trust-item">
+            <div className="trust-icon" aria-hidden="true">{item.icon}</div>
+            <div className="trust-text">
+              <h3>{item.title}</h3>
+              <p>{item.desc}</p>
+            </div>
+          </article>
+        ))}
       </div>
     </section>
   )
