@@ -169,13 +169,13 @@ export default function App() {
           <BatchPanel api_url={API_URL} />
         )}
         
-        {/* How It Works Section */}
+        {/* Landing Page Sections */}
         {!result && !loading && mode === "single" && (
           <>
-            <BetaNotice />
+            <QuickSteps />
             <HowItWorks />
-            <FeedbackSection />
-            <GitHubCTA />
+            <BetaNotice />
+            <TrustIndicators />
           </>
         )}
       </main>
@@ -187,22 +187,60 @@ export default function App() {
 function HeroText() {
   return (
     <div className="hero-text">
-      <div className="hero-label-group">
-        <span className="hero-label">Multi-Signal Forensics</span>
-        <span className="beta-badge">Beta</span>
+      <div className="hero-badge">
+        <span className="badge-dot"></span>
+        Free AI Detection Tool
       </div>
-      <h1 className="hero-title">Verify Image<br /><em>Authenticity</em></h1>
+      <h1 className="hero-title">
+        Is this image <em>real</em> or <em>AI-generated?</em>
+      </h1>
       <p className="hero-sub">
-        Our forensic analysis combines four independent detection methods — AI classification,
-        metadata examination, frequency spectrum analysis, and noise pattern evaluation —
-        to deliver transparent, confidence-rated assessments of image authenticity.
+        Upload any image and get an instant analysis. Our tool examines 4 different signals 
+        to tell you whether an image was created by AI or captured by a real camera.
       </p>
-      <div className="hero-signals">
-        {["AI Classification", "Metadata Forensics", "Frequency Analysis", "Noise Patterns"].map(s => (
-          <span key={s} className="signal-tag">{s}</span>
-        ))}
+      <div className="hero-features">
+        <div className="feature-item">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          No sign-up required
+        </div>
+        <div className="feature-item">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          100% free to use
+        </div>
+        <div className="feature-item">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          Privacy-first (images not stored)
+        </div>
       </div>
     </div>
+  )
+}
+
+function QuickSteps() {
+  return (
+    <section className="quick-steps">
+      <div className="steps-header">
+        <h2 className="steps-title">How to Use</h2>
+        <p className="steps-sub">Three simple steps to verify any image</p>
+      </div>
+      <div className="steps-grid">
+        <div className="step-card">
+          <div className="step-number">1</div>
+          <h3 className="step-name">Upload Image</h3>
+          <p className="step-desc">Drag and drop or click to select any JPG, PNG, or WebP image</p>
+        </div>
+        <div className="step-card">
+          <div className="step-number">2</div>
+          <h3 className="step-name">AI Analysis</h3>
+          <p className="step-desc">Our system runs 4 different detection methods in parallel</p>
+        </div>
+        <div className="step-card">
+          <div className="step-number">3</div>
+          <h3 className="step-name">Get Results</h3>
+          <p className="step-desc">Receive a detailed breakdown with confidence scores</p>
+        </div>
+      </div>
+    </section>
   )
 }
 
@@ -210,22 +248,17 @@ function BetaNotice() {
   return (
     <section className="beta-notice">
       <div className="beta-notice-icon">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <circle cx="12" cy="12" r="10"/>
           <line x1="12" y1="8" x2="12" y2="12"/>
           <line x1="12" y1="16" x2="12.01" y2="16"/>
         </svg>
       </div>
       <div className="beta-notice-content">
-        <h3 className="beta-notice-title">This Tool is Currently in Development</h3>
+        <h3 className="beta-notice-title">Currently in Beta</h3>
         <p className="beta-notice-text">
-          LetsVerify is an evolving project, and while we strive for accuracy, results may not always be 
-          perfectly reliable. AI detection is a challenging problem, and no tool can guarantee 100% accuracy. 
-          We recommend using these results as one data point among many, rather than as definitive proof.
-        </p>
-        <p className="beta-notice-text">
-          We are actively working to improve detection accuracy and expand our analysis capabilities. 
-          Your patience and feedback help us build a better tool for everyone.
+          This tool is still in development. While we work hard on accuracy, no AI detector is 100% reliable. 
+          Use results as a helpful guide, not definitive proof. We are improving every day based on your feedback.
         </p>
       </div>
     </section>
@@ -235,115 +268,77 @@ function BetaNotice() {
 function HowItWorks() {
   const signals = [
     { 
-      icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2a4 4 0 0 1 4 4v2a4 4 0 0 1-8 0V6a4 4 0 0 1 4-4z"/><path d="M16 14a4 4 0 0 0-8 0v4h8v-4z"/><circle cx="12" cy="6" r="1"/></svg>,
-      title: "AI Classification", 
-      desc: "A machine learning model analyzes the image to identify patterns commonly found in AI-generated content, providing a confidence-weighted probability score." 
+      icon: <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>,
+      title: "AI Detection Model", 
+      desc: "Trained neural network that recognizes patterns unique to AI-generated images" 
     },
     { 
-      icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>,
-      title: "Metadata Examination", 
-      desc: "Inspects embedded EXIF data for camera information, editing history, and software signatures. Authentic photographs typically contain rich, consistent metadata." 
+      icon: <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>,
+      title: "Metadata Check", 
+      desc: "Examines hidden camera data that real photos contain but AI images typically lack" 
     },
     { 
-      icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 3v18h18"/><path d="M18 9l-5 5-4-4-6 6"/></svg>,
+      icon: <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 3v18h18"/><path d="M18.7 8l-5.1 5.2-2.8-2.7L7 14.3"/></svg>,
       title: "Frequency Analysis", 
-      desc: "Examines the image's frequency spectrum to detect subtle artifacts and periodic patterns that may indicate AI generation methods like diffusion or GANs." 
+      desc: "Detects invisible patterns in color frequencies that AI tools often produce" 
     },
     { 
-      icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>,
-      title: "Noise Pattern Analysis", 
-      desc: "Evaluates sensor noise characteristics. Real cameras produce distinct noise signatures, while AI-generated images often exhibit unnaturally uniform textures." 
+      icon: <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>,
+      title: "Noise Analysis", 
+      desc: "Checks for natural camera sensor noise that real photographs always have" 
     },
   ]
   
   return (
     <section className="how-section">
-      <h2 className="how-title">How It Works</h2>
-      <p className="how-sub">
-        Our analysis pipeline processes your image through four independent detection systems simultaneously. 
-        The results are then combined using an adaptive weighting algorithm that accounts for the reliability 
-        of each signal based on image characteristics.
-      </p>
+      <div className="section-header">
+        <h2 className="section-title">What We Analyze</h2>
+        <p className="section-sub">Four independent methods working together for accurate results</p>
+      </div>
       <div className="how-grid">
         {signals.map((s, i) => (
           <div key={i} className="how-card">
-            <span className="how-icon">{s.icon}</span>
+            <div className="how-icon">{s.icon}</div>
             <h3 className="how-card-title">{s.title}</h3>
             <p className="how-card-desc">{s.desc}</p>
           </div>
         ))}
       </div>
-      <div className="how-verdict">
-        <h3 className="how-verdict-title">Seven-Level Confidence System</h3>
-        <p className="how-verdict-desc">
-          Rather than providing a simple yes or no answer, our system delivers nuanced assessments across 
-          seven confidence levels: AI Generated, Likely AI, Possibly AI, Uncertain, Possibly Real, Likely Real, 
-          and Real Photograph. This approach provides transparency about the certainty of each analysis.
-        </p>
-      </div>
     </section>
   )
 }
 
-function FeedbackSection() {
+function TrustIndicators() {
   return (
-    <section className="feedback-section">
-      <h2 className="feedback-title">Share Your Thoughts</h2>
-      <p className="feedback-desc">
-        Your feedback is invaluable in helping us improve LetsVerify. Whether you have encountered an 
-        inaccurate result, have suggestions for new features, or simply want to share your experience, 
-        we would be grateful to hear from you.
-      </p>
-      <div className="feedback-options">
-        <a 
-          href="https://github.com/shalvirajpura2/letsverify/issues/new" 
-          target="_blank" 
-          rel="noopener noreferrer" 
-          className="feedback-btn"
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="12" cy="12" r="10"/>
-            <line x1="12" y1="8" x2="12" y2="12"/>
-            <line x1="12" y1="16" x2="12.01" y2="16"/>
-          </svg>
-          Report an Issue
-        </a>
-        <a 
-          href="https://github.com/shalvirajpura2/letsverify/discussions" 
-          target="_blank" 
-          rel="noopener noreferrer" 
-          className="feedback-btn secondary"
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-          </svg>
-          Start a Discussion
-        </a>
-      </div>
-    </section>
-  )
-}
-
-function GitHubCTA() {
-  return (
-    <section className="github-cta">
-      <div className="github-cta-content">
-        <h3 className="github-cta-title">Find This Tool Useful?</h3>
-        <p className="github-cta-desc">
-          If LetsVerify has been helpful to you, consider starring the project on GitHub. 
-          Your support helps others discover this tool and motivates continued development.
-        </p>
-        <a 
-          href="https://github.com/shalvirajpura2/letsverify" 
-          target="_blank" 
-          rel="noopener noreferrer" 
-          className="github-star-btn"
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 .587l3.668 7.568 8.332 1.151-6.064 5.828 1.48 8.279-7.416-3.967-7.417 3.967 1.481-8.279-6.064-5.828 8.332-1.151z"/>
-          </svg>
-          Star on GitHub
-        </a>
+    <section className="trust-section">
+      <div className="trust-grid">
+        <div className="trust-item">
+          <div className="trust-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </div>
+          <div className="trust-text">
+            <strong>Privacy First</strong>
+            <span>Images are analyzed and immediately discarded. We never store your uploads.</span>
+          </div>
+        </div>
+        <div className="trust-item">
+          <div className="trust-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </div>
+          <div className="trust-text">
+            <strong>Open Source</strong>
+            <span>Full transparency. Review our code on GitHub anytime.</span>
+          </div>
+        </div>
+        <div className="trust-item">
+          <div className="trust-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          </div>
+          <div className="trust-text">
+            <strong>Community Driven</strong>
+            <span>Have feedback? We actively respond to issues and suggestions.</span>
+          </div>
+        </div>
       </div>
     </section>
   )
@@ -352,23 +347,23 @@ function GitHubCTA() {
 function Footer() {
   return (
     <footer className="footer">
-      <div className="footer-content">
+      <div className="footer-inner">
         <div className="footer-brand">
-          <span className="footer-logo">LetsVerify</span>
-          <span className="footer-tagline">AI Image Forensics</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2.5">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+          <span>LetsVerify</span>
         </div>
         <div className="footer-links">
-          <a href="https://github.com/shalvirajpura2/letsverify" target="_blank" rel="noopener noreferrer" className="footer-link">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
-            Source Code
-          </a>
-          <a href="https://github.com/shalvirajpura2/letsverify/issues" target="_blank" rel="noopener noreferrer" className="footer-link">
-            Report Issue
-          </a>
+          <a href="https://github.com/shalvirajpura2/letsverify" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <span className="footer-dot"></span>
+          <a href="https://github.com/shalvirajpura2/letsverify/issues" target="_blank" rel="noopener noreferrer">Report Bug</a>
+          <span className="footer-dot"></span>
+          <a href="https://github.com/shalvirajpura2/letsverify/discussions" target="_blank" rel="noopener noreferrer">Feedback</a>
         </div>
-        <div className="footer-disclaimer">
-          <p>This tool is provided for informational purposes only. Results should not be considered definitive proof of image authenticity.</p>
-        </div>
+        <p className="footer-disclaimer">
+          Results are informational only. Not definitive proof of authenticity.
+        </p>
       </div>
     </footer>
   )
