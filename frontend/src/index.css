@@ -100,10 +100,10 @@ body { background: var(--bg); color: var(--text); font-family: var(--font-mono);
 .feature-item svg { color: #4ade80; flex-shrink: 0; }
 
 /* ── Upload zone ─────────────────────────────── */
-.upload-zone { border: 1px solid var(--border2); border-radius: var(--radius-lg); background: var(--bg-2); min-height: 340px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; position: relative; overflow: hidden; }
+.upload-zone { border: 1px solid var(--border2); border-radius: var(--radius-lg); background: var(--bg-2); min-height: 340px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; position: relative; }
 .upload-zone:hover { border-color: rgba(255,255,255,0.2); background: var(--bg-3); }
 .upload-zone.drag-over { border-color: var(--accent); background: rgba(201,184,122,0.05); }
-.upload-zone.has-preview { cursor: default; padding: 0; }
+.upload-zone.has-preview { cursor: default; padding: 0; min-height: auto; }
 .upload-zone.loading  { cursor: default; }
 .upload-content { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; padding: 2rem; text-align: center; }
 .upload-icon  { color: var(--text-3); margin-bottom: 0.5rem; transition: all 0.3s; }
@@ -151,6 +151,190 @@ body { background: var(--bg); color: var(--text); font-family: var(--font-mono);
 
 .step-item.active .step-text { animation: pulse-text 1s ease-in-out infinite; }
 @keyframes pulse-text { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+
+/* Stop Analysis Button */
+.stop-analysis-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  margin-top: 1.5rem;
+  padding: 0.75rem 1.25rem;
+  background: transparent;
+  border: 1px solid var(--ai);
+  color: var(--ai);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.stop-analysis-btn:hover {
+  background: var(--ai);
+  color: #fff;
+}
+
+.stop-analysis-btn svg {
+  opacity: 0.8;
+}
+
+.stop-analysis-btn:hover svg {
+  opacity: 1;
+}
+
+/* ── Upload Actions (Analyze/Reset buttons) ─── */
+.upload-actions {
+  display: flex;
+  flex-direction: row;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-top: 1px solid var(--border);
+  background: rgba(0,0,0,0.2);
+}
+
+.analyze-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  flex: 1;
+  padding: 0.75rem 1rem;
+  background: var(--accent);
+  color: var(--bg);
+  border: none;
+  border-radius: var(--radius);
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-family: var(--font-heading);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.analyze-btn:hover {
+  background: #dbc98a;
+}
+
+.analyze-btn svg {
+  stroke-width: 2.5;
+  width: 16px;
+  height: 16px;
+}
+
+.reset-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  flex: 1;
+  padding: 0.75rem 1rem;
+  background: transparent;
+  color: var(--text-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.reset-btn:hover {
+  color: var(--text-1);
+  border-color: var(--text-3);
+  background: rgba(255,255,255,0.03);
+}
+
+/* ── Stopped Panel (ResultPanel) ─────────────── */
+.stopped-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 300px;
+  padding: 2rem;
+}
+
+.stopped-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.75rem;
+}
+
+.stopped-icon {
+  color: var(--uncertain);
+  opacity: 0.7;
+  margin-bottom: 0.5rem;
+}
+
+.stopped-title {
+  font-family: var(--font-heading);
+  font-size: 1.25rem;
+  font-weight: 500;
+  color: var(--text-1);
+  margin: 0;
+}
+
+.stopped-desc {
+  font-size: 0.85rem;
+  color: var(--text-2);
+  margin: 0;
+  max-width: 280px;
+}
+
+.stopped-hint {
+  font-size: 0.75rem;
+  color: var(--text-3);
+  margin: 0;
+}
+
+/* ── Batch Stopped Notice ────────────────────── */
+.batch-stopped-notice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  background: rgba(234, 179, 8, 0.08);
+  border: 1px solid rgba(234, 179, 8, 0.2);
+  border-radius: var(--radius);
+  margin-bottom: 1rem;
+  font-size: 0.8rem;
+  color: var(--uncertain);
+}
+
+.batch-stopped-notice svg {
+  flex-shrink: 0;
+}
+
+/* ── Batch Stop Button ───────────────────────── */
+.stop-batch-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  background: transparent;
+  color: var(--ai);
+  border: 1px solid var(--ai);
+  border-radius: var(--radius);
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.stop-batch-btn:hover {
+  background: var(--ai);
+  color: #fff;
+}
+
+.batch-actions {
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
 
 .scan-anim { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; padding: 1rem 0; }
 .scan-bar  { width: 70%; height: 1px; background: linear-gradient(90deg, transparent, var(--accent), transparent); animation: scan 1.4s ease-in-out infinite; }
@@ -1260,7 +1444,7 @@ body { background: var(--bg); color: var(--text); font-family: var(--font-mono);
   border-style: solid;
 }
 
-.upload-zone.has-preview { cursor: default; padding: 0; min-height: 200px; }
+.upload-zone.has-preview { cursor: default; padding: 0; min-height: auto; }
 .upload-zone.has-preview::before { display: none; }
 .upload-zone.loading { cursor: default; }
 
@@ -1335,12 +1519,11 @@ body { background: var(--bg); color: var(--text); font-family: var(--font-mono);
 .preview-container {
   position: relative;
   width: 100%;
-  height: 100%;
 }
 
 .preview-img {
   width: 100%;
-  height: 240px;
+  height: 260px;
   object-fit: cover;
   display: block;
 }

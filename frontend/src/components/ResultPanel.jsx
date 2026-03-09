@@ -100,7 +100,7 @@ const SIGNAL_META = {
   },
 }
 
-function AnalysisLoader() {
+function AnalysisLoader({ on_stop }) {
   const [step_index, set_step_index] = useState(0)
   const [progress, set_progress] = useState(0)
   
@@ -151,11 +151,21 @@ function AnalysisLoader() {
           </div>
         ))}
       </div>
+
+      {/* Stop Analysis Button */}
+      {on_stop && (
+        <button className="stop-analysis-btn" onClick={on_stop}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <rect x="6" y="6" width="12" height="12" rx="2"/>
+          </svg>
+          Stop Analysis
+        </button>
+      )}
     </div>
   )
 }
 
-export default function ResultPanel({ result, loading, on_reset, compact = false }) {
+export default function ResultPanel({ result, loading, on_reset, on_stop, stopped = false, compact = false }) {
   const [visible, set_visible] = useState(false)
   const [show_details, set_show_details] = useState(false)
   
@@ -169,7 +179,24 @@ export default function ResultPanel({ result, loading, on_reset, compact = false
 
   if (loading) return (
     <div className="result-panel loading-panel">
-      <AnalysisLoader />
+      <AnalysisLoader on_stop={on_stop} />
+    </div>
+  )
+
+  // Show stopped state - analysis was cancelled
+  if (stopped && !result) return (
+    <div className="result-panel stopped-panel">
+      <div className="stopped-content">
+        <div className="stopped-icon">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <circle cx="12" cy="12" r="10"/>
+            <rect x="9" y="9" width="6" height="6" rx="1"/>
+          </svg>
+        </div>
+        <h3 className="stopped-title">Analysis Stopped</h3>
+        <p className="stopped-desc">You cancelled the analysis before it could complete.</p>
+        <p className="stopped-hint">Upload a new image or retry to start again.</p>
+      </div>
     </div>
   )
 

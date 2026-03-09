@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react"
+import { useState, useCallback, useRef } from "react"
 import { VERDICT_CONFIG, SIGNAL_META, _humanize_finding, _infer_class } from "./ResultPanel"
 
 const CLASS_COLORS = {
@@ -27,6 +27,9 @@ export default function BatchPanel({ api_url }) {
   const [running, set_running] = useState(false)
   const [progress, set_progress] = useState(0)
   const [detail_modal, set_detail_modal] = useState(null) // {index, result, preview, filename}
+  const [stopped, set_stopped] = useState(false) // Batch was stopped mid-way
+  
+  const abort_controller_ref = useRef(null)
 
   const handle_files = (e) => {
     const selected = Array.from(e.target.files).slice(0, 20)
@@ -35,6 +38,7 @@ export default function BatchPanel({ api_url }) {
     set_results({})
     set_progress(0)
     set_detail_modal(null)
+    set_stopped(false)
   }
 
   const clear_all = () => {
@@ -42,6 +46,7 @@ export default function BatchPanel({ api_url }) {
     set_results({})
     set_progress(0)
     set_detail_modal(null)
+    set_stopped(false)
   }
 
   const open_detail = (index) => {
@@ -55,19 +60,38 @@ export default function BatchPanel({ api_url }) {
     })
   }
 
+  const stop_batch = useCallback(() => {
+    if (abort_controller_ref.current) {
+      abort_controller_ref.current.abort()
+      abort_controller_ref.current = null
+    }
+    set_running(false)
+    set_stopped(true)
+  }, [])
+
   const run_batch = useCallback(async () => {
+    abort_controller_ref.current = new AbortController()
     set_running(true)
     set_results({})
     set_progress(0)
+    set_stopped(false)
     for (let i = 0; i < files.length; i++) {
+      // Check if aborted
+      if (abort_controller_ref.current?.signal.aborted) break
+      
       const { file } = files[i]
       try {
         const form = new FormData()
         form.append("file", file)
-        const res = await fetch(`${api_url}/detect`, { method: "POST", body: form })
+        const res = await fetch(`${api_url}/detect`, { 
+          method: "POST", 
+          body: form,
+          signal: abort_controller_ref.current?.signal
+        })
         const data = await res.json()
         set_results(prev => ({ ...prev, [i]: data }))
-      } catch {
+      } catch (err) {
+        if (err.name === 'AbortError') break // User stopped
         set_results(prev => ({
           ...prev,
           [i]: {
@@ -79,6 +103,7 @@ export default function BatchPanel({ api_url }) {
       set_progress(i + 1)
     }
     set_running(false)
+    abort_controller_ref.current = null
   }, [files, api_url])
 
   const ai_count = Object.values(results).filter(r =>
@@ -231,17 +256,44 @@ export default function BatchPanel({ api_url }) {
           </div>
 
           {/* Hint text */}
-          {done > 0 && !running && (
+          {done > 0 && !running && !stopped && (
             <p className="batch-hint">Click any image to view detailed analysis</p>
+          )}
+
+          {/* Stopped message */}
+          {stopped && (
+            <div className="batch-stopped-notice">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="12" cy="12" r="10"/>
+                <rect x="9" y="9" width="6" height="6" rx="1"/>
+              </svg>
+              <span>Analysis stopped — {done} of {files.length} images analyzed</span>
+            </div>
           )}
 
           {/* Action Button */}
           <div className="batch-actions">
+            {running && (
+              <button className="stop-batch-btn" onClick={stop_batch}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <rect x="6" y="6" width="12" height="12" rx="2"/>
+                </svg>
+                Stop Analysis
+              </button>
+            )}
             <button className="run-batch-btn" onClick={run_batch} disabled={running}>
               {running ? (
                 <>
                   <span className="spinner-small"></span>
                   Analyzing {progress}/{files.length}...
+                </>
+              ) : stopped ? (
+                <>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                    <path d="M3 3v5h5"/>
+                  </svg>
+                  Resume Analysis
                 </>
               ) : done > 0 ? (
                 <>

@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from "react"
+import { useState, useCallback, useEffect, useRef } from "react"
 import UploadZone from "./components/UploadZone"
 import ResultPanel from "./components/ResultPanel"
 import BatchPanel from "./components/BatchPanel"
@@ -21,6 +21,11 @@ export default function App() {
   const [preview, set_preview] = useState(null)
   const [api_status, set_api_status] = useState("checking")
   const [is_demo, set_is_demo] = useState(false)
+  const [staged_file, set_staged_file] = useState(null) // File staged for analysis
+  const [stopped, set_stopped] = useState(false) // Analysis was stopped by user
+  
+  // Abort controller for cancelling analysis
+  const abort_controller_ref = useRef(null)
 
   useEffect(() => {
     check_api_health()
@@ -48,58 +53,118 @@ export default function App() {
     set_preview(null)
   }
 
-  const analyze_image = useCallback(async (file) => {
-    set_loading(true)
+  // Stage a file for analysis (show preview, wait for user to click Analyze)
+  const stage_file = useCallback((file) => {
+    set_staged_file(file)
     set_result(null)
-    set_is_demo(false)
+    set_stopped(false)
     const reader = new FileReader()
     reader.onload = (e) => set_preview(e.target.result)
     reader.readAsDataURL(file)
+  }, [])
+
+  // Start analysis on the staged file
+  const start_analysis = useCallback(() => {
+    if (staged_file) {
+      analyze_image(staged_file)
+    }
+  }, [staged_file])
+
+  const analyze_image = useCallback(async (file) => {
+    // Cancel any existing request
+    if (abort_controller_ref.current) {
+      abort_controller_ref.current.abort()
+    }
+    abort_controller_ref.current = new AbortController()
+    
+    set_loading(true)
+    set_result(null)
+    set_is_demo(false)
+    set_stopped(false)
     
     if (api_status !== "online") set_api_status("waking")
     
     try {
       const form = new FormData()
       form.append("file", file)
-      const res = await fetch(`${API_URL}/detect`, { method: "POST", body: form })
+      const res = await fetch(`${API_URL}/detect`, { 
+        method: "POST", 
+        body: form,
+        signal: abort_controller_ref.current.signal
+      })
       if (!res.ok) throw new Error("detection failed")
       const data = await res.json()
       set_result(data)
       set_api_status("online")
-    } catch {
+    } catch (err) {
+      if (err.name === 'AbortError') {
+        // User cancelled - don't show demo result
+        return
+      }
       set_is_demo(true)
       set_result(demo_result(file.name))
     } finally {
       set_loading(false)
+      abort_controller_ref.current = null
     }
   }, [api_status])
 
   const analyze_url = useCallback(async (url, filename) => {
+    // Cancel any existing request
+    if (abort_controller_ref.current) {
+      abort_controller_ref.current.abort()
+    }
+    abort_controller_ref.current = new AbortController()
+    
     set_loading(true)
     set_result(null)
     set_is_demo(false)
     set_preview(url)
     
     try {
-      const response = await fetch(url)
+      const response = await fetch(url, { signal: abort_controller_ref.current.signal })
       const blob = await response.blob()
       const file = new File([blob], filename, { type: blob.type })
       const form = new FormData()
       form.append("file", file)
-      const res = await fetch(`${API_URL}/detect`, { method: "POST", body: form })
+      const res = await fetch(`${API_URL}/detect`, { 
+        method: "POST", 
+        body: form,
+        signal: abort_controller_ref.current.signal
+      })
       if (!res.ok) throw new Error("detection failed")
       const data = await res.json()
       set_result(data)
       set_api_status("online")
-    } catch {
+    } catch (err) {
+      if (err.name === 'AbortError') {
+        // User cancelled - don't show demo result
+        return
+      }
       set_is_demo(true)
       set_result(demo_result(filename))
     } finally {
       set_loading(false)
+      abort_controller_ref.current = null
     }
   }, [])
 
-  const reset = () => { set_result(null); set_preview(null); set_is_demo(false) }
+  const stop_analysis = useCallback(() => {
+    if (abort_controller_ref.current) {
+      abort_controller_ref.current.abort()
+      abort_controller_ref.current = null
+    }
+    set_loading(false)
+    set_stopped(true)
+  }, [])
+
+  const reset = () => { 
+    set_result(null)
+    set_preview(null)
+    set_is_demo(false)
+    set_staged_file(null)
+    set_stopped(false)
+  }
 
   // Landing Page View
   if (view === "landing") {
@@ -161,7 +226,15 @@ export default function App() {
                     </div>
                     <span className="section-label">Image Input</span>
                   </div>
-                  <UploadZone on_file={analyze_image} loading={loading} preview={preview} on_reset={reset} />
+                  <UploadZone 
+                    on_file={stage_file} 
+                    loading={loading} 
+                    preview={preview} 
+                    on_reset={reset}
+                    staged={!!staged_file && !result && !loading}
+                    on_analyze={start_analysis}
+                    stopped={stopped}
+                  />
                 </div>
                 
                 {/* Sample Images */}
@@ -203,8 +276,8 @@ export default function App() {
                     Demo mode — simulated results
                   </div>
                 )}
-                {(result || loading) ? (
-                  <ResultPanel result={result} loading={loading} on_reset={reset} />
+                {(result || loading || stopped) ? (
+                  <ResultPanel result={result} loading={loading} on_reset={reset} on_stop={stop_analysis} stopped={stopped} />
                 ) : (
                   <div className="empty-results">
                     <div className="empty-illustration">
