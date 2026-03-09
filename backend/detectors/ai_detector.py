@@ -20,15 +20,13 @@ _MIN_SIZE = 64
 # Better model ensemble with diverse architectures
 _MODEL_CONFIGS = [
     # Primary detector - high accuracy on modern AI
-    {"name": "umm-maybe/AI-image-detector", "weight": 0.25, "ai_idx": 0},
+    {"name": "umm-maybe/AI-image-detector", "weight": 0.30, "ai_idx": 0},
     # SDXL/Midjourney specialist
-    {"name": "Organika/sdxl-detector", "weight": 0.20, "ai_idx": 1},
+    {"name": "Organika/sdxl-detector", "weight": 0.25, "ai_idx": 1},
     # General AI detector
-    {"name": "Nahrawy/AIorNot", "weight": 0.15, "ai_idx": 1},
+    {"name": "Nahrawy/AIorNot", "weight": 0.20, "ai_idx": 1},
     # SDXL/FLUX detector
-    {"name": "cmckinle/sdxl-flux-detector", "weight": 0.20, "ai_idx": 1},
-    # Nonescape - testing (arxiv:2404.14581)
-    {"name": "e3ntity/nonescape-v0", "weight": 0.20, "ai_idx": 1},
+    {"name": "cmckinle/sdxl-flux-detector", "weight": 0.25, "ai_idx": 1},
 ]
 
 
