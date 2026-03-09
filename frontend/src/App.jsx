@@ -140,49 +140,121 @@ export default function App() {
       
       <main className="main tool-main">
         {mode === "single" ? (
-          <div className="single-layout">
-            <div className="left-col">
-              <UploadZone on_file={analyze_image} loading={loading} preview={preview} on_reset={reset} />
-              {!preview && !loading && (
-                <div className="sample-section">
-                  <p className="sample-label">Or try a sample:</p>
-                  <div className="sample-grid">
-                    {SAMPLE_IMAGES.map((img, i) => (
-                      <button 
-                        key={i} 
-                        className="sample-btn"
-                        onClick={() => analyze_url(img.url, img.label)}
-                      >
-                        <div className="sample-img-wrap">
-                          <img src={img.url} alt={img.label} className="sample-thumb" loading="lazy" />
-                          <span className={`sample-type-badge ${img.type}`}>
-                            {img.type === 'ai' ? 'AI' : 'Real'}
-                          </span>
-                        </div>
-                        <span className="sample-name">{img.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
+          <div className="analysis-container">
+            {/* Page Header */}
+            <div className="analysis-header">
+              <h1 className="analysis-title">Image Analysis</h1>
+              <p className="analysis-subtitle">Upload an image to detect AI generation</p>
             </div>
-            <div className="right-col">
-              {(result || loading) ? (
-                <>
-                  {is_demo && (
-                    <div className="demo-banner">
-                      Demo Mode — Displaying simulated results.
+            
+            <div className="analysis-grid">
+              {/* Left: Upload Section */}
+              <div className="upload-section">
+                <div className="section-card">
+                  <div className="section-card-header">
+                    <div className="section-icon">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                        <circle cx="8.5" cy="8.5" r="1.5"/>
+                        <polyline points="21 15 16 10 5 21"/>
+                      </svg>
                     </div>
-                  )}
+                    <span className="section-label">Image Input</span>
+                  </div>
+                  <UploadZone on_file={analyze_image} loading={loading} preview={preview} on_reset={reset} />
+                </div>
+                
+                {/* Sample Images */}
+                {!preview && !loading && (
+                  <div className="samples-card">
+                    <div className="samples-header">
+                      <span className="samples-title">Try a sample</span>
+                      <span className="samples-hint">Click to test</span>
+                    </div>
+                    <div className="samples-row">
+                      {SAMPLE_IMAGES.map((img, i) => (
+                        <button 
+                          key={i} 
+                          className="sample-chip"
+                          onClick={() => analyze_url(img.url, img.label)}
+                        >
+                          <img src={img.url} alt={img.label} className="sample-chip-img" loading="lazy" />
+                          <div className="sample-chip-info">
+                            <span className="sample-chip-name">{img.label}</span>
+                            <span className={`sample-chip-type ${img.type}`}>
+                              {img.type === 'ai' ? 'AI' : 'Real'}
+                            </span>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+              
+              {/* Right: Results Section */}
+              <div className="results-section">
+                {is_demo && result && (
+                  <div className="demo-notice">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <circle cx="12" cy="12" r="10"/>
+                      <path d="M12 16v-4M12 8h.01"/>
+                    </svg>
+                    Demo mode — simulated results
+                  </div>
+                )}
+                {(result || loading) ? (
                   <ResultPanel result={result} loading={loading} on_reset={reset} />
-                </>
-              ) : (
-                <ToolSidebar />
-              )}
+                ) : (
+                  <div className="empty-results">
+                    <div className="empty-illustration">
+                      <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1">
+                        <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/>
+                        <polyline points="14 2 14 8 20 8"/>
+                        <line x1="12" y1="18" x2="12" y2="12"/>
+                        <line x1="9" y1="15" x2="15" y2="15"/>
+                      </svg>
+                    </div>
+                    <h3 className="empty-title">No image selected</h3>
+                    <p className="empty-desc">Upload an image to see the analysis results here</p>
+                    <div className="empty-features">
+                      <div className="empty-feature">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+                        AI Detection
+                      </div>
+                      <div className="empty-feature">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+                        Metadata Check
+                      </div>
+                      <div className="empty-feature">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 3v18h18"/><path d="M18.7 8l-5.1 5.2-2.8-2.7L7 14.3"/></svg>
+                        Frequency Analysis
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+            
+            {/* Info Footer */}
+            <div className="analysis-footer">
+              <div className="footer-info">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+                <span>Images processed locally. We never store your uploads.</span>
+              </div>
             </div>
           </div>
         ) : (
-          <BatchPanel api_url={API_URL} />
+          <div className="analysis-container">
+            <div className="analysis-header">
+              <h1 className="analysis-title">Batch Analysis</h1>
+              <p className="analysis-subtitle">Analyze multiple images at once</p>
+            </div>
+            <BatchPanel api_url={API_URL} />
+          </div>
         )}
       </main>
     </div>
