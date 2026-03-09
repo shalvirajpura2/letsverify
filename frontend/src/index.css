@@ -298,36 +298,78 @@ body { background: var(--bg); color: var(--text); font-family: var(--font-mono);
 .left-col { display: flex; flex-direction: column; }
 .right-col { display: flex; flex-direction: column; }
 
+/* ── Hero Label Group ────────────────────────── */
+.hero-label-group { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; }
+.beta-badge { background: rgba(201,184,122,0.15); border: 1px solid rgba(201,184,122,0.3); color: var(--accent); font-size: 0.6rem; font-weight: 500; padding: 0.2rem 0.6rem; border-radius: 100px; letter-spacing: 0.08em; text-transform: uppercase; }
+
+/* ── Beta Notice Section ─────────────────────── */
+.beta-notice { display: flex; gap: 1.25rem; background: var(--bg-2); border: 1px solid rgba(201,184,122,0.2); border-radius: var(--radius-lg); padding: 1.5rem; margin-top: 3rem; }
+.beta-notice-icon { color: var(--accent); flex-shrink: 0; margin-top: 0.15rem; }
+.beta-notice-content { flex: 1; }
+.beta-notice-title { font-family: var(--font-display); font-size: 1.1rem; color: var(--text); margin-bottom: 0.75rem; }
+.beta-notice-text { font-size: 0.78rem; color: var(--text-2); line-height: 1.75; margin-bottom: 0.5rem; }
+.beta-notice-text:last-child { margin-bottom: 0; }
+
 /* ── How It Works Section ────────────────────── */
-.how-section { margin-top: 4rem; padding-top: 3rem; border-top: 1px solid var(--border); }
+.how-section { margin-top: 3rem; padding-top: 3rem; border-top: 1px solid var(--border); }
 .how-title { font-family: var(--font-display); font-size: 1.8rem; color: var(--text); text-align: center; margin-bottom: 0.75rem; }
 .how-sub { font-size: 0.78rem; color: var(--text-2); text-align: center; max-width: 600px; margin: 0 auto 2.5rem; line-height: 1.7; }
 .how-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.25rem; margin-bottom: 2.5rem; }
 .how-card { background: var(--bg-2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.5rem; transition: border-color 0.2s; }
 .how-card:hover { border-color: var(--border2); }
-.how-icon { font-size: 1.5rem; display: block; margin-bottom: 0.85rem; }
+.how-icon { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; background: var(--bg-3); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 1rem; color: var(--accent); }
 .how-card-title { font-family: var(--font-display); font-size: 1rem; color: var(--text); margin-bottom: 0.5rem; }
 .how-card-desc { font-size: 0.72rem; color: var(--text-2); line-height: 1.65; }
 .how-verdict { background: var(--bg-2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.5rem; text-align: center; }
 .how-verdict-title { font-family: var(--font-display); font-size: 1rem; color: var(--accent); margin-bottom: 0.5rem; }
 .how-verdict-desc { font-size: 0.72rem; color: var(--text-2); line-height: 1.7; max-width: 600px; margin: 0 auto; }
 
+/* ── Feedback Section ────────────────────────── */
+.feedback-section { margin-top: 3rem; padding-top: 3rem; border-top: 1px solid var(--border); text-align: center; }
+.feedback-title { font-family: var(--font-display); font-size: 1.5rem; color: var(--text); margin-bottom: 0.75rem; }
+.feedback-desc { font-size: 0.78rem; color: var(--text-2); line-height: 1.7; max-width: 550px; margin: 0 auto 1.75rem; }
+.feedback-options { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+.feedback-btn { display: inline-flex; align-items: center; gap: 0.5rem; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); font-family: var(--font-mono); font-size: 0.78rem; padding: 0.75rem 1.25rem; border-radius: var(--radius); cursor: pointer; text-decoration: none; transition: all 0.2s; }
+.feedback-btn:hover { border-color: var(--accent); color: var(--accent); }
+.feedback-btn.secondary { background: transparent; }
+
+/* ── GitHub CTA Section ──────────────────────── */
+.github-cta { margin-top: 3rem; padding: 2.5rem; background: linear-gradient(135deg, var(--bg-2) 0%, var(--bg-3) 100%); border: 1px solid var(--border); border-radius: var(--radius-lg); text-align: center; }
+.github-cta-content { max-width: 500px; margin: 0 auto; }
+.github-cta-title { font-family: var(--font-display); font-size: 1.3rem; color: var(--text); margin-bottom: 0.75rem; }
+.github-cta-desc { font-size: 0.78rem; color: var(--text-2); line-height: 1.7; margin-bottom: 1.5rem; }
+.github-star-btn { display: inline-flex; align-items: center; gap: 0.6rem; background: var(--accent); color: var(--bg); font-family: var(--font-mono); font-size: 0.85rem; font-weight: 500; padding: 0.85rem 1.75rem; border-radius: var(--radius); text-decoration: none; transition: all 0.2s; }
+.github-star-btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+.github-star-btn svg { fill: var(--bg); }
+
 /* ── Improved Footer ─────────────────────────── */
-.footer { border-top: 1px solid var(--border); padding: 1.25rem 2rem; font-size: 0.65rem; color: var(--text-3); display: flex; align-items: center; justify-content: space-between; letter-spacing: 0.06em; }
-.footer-left { display: flex; align-items: center; gap: 0.5rem; }
-.footer-right { display: flex; align-items: center; gap: 1rem; }
+.footer { border-top: 1px solid var(--border); padding: 2rem 2rem 1.5rem; font-size: 0.68rem; color: var(--text-3); }
+.footer-content { max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 1.25rem; }
+.footer-brand { display: flex; align-items: center; gap: 0.75rem; }
+.footer-logo { font-family: var(--font-display); font-size: 1rem; color: var(--text); }
+.footer-tagline { color: var(--text-3); letter-spacing: 0.06em; }
+.footer-links { display: flex; align-items: center; gap: 1.5rem; }
 .footer-link { display: flex; align-items: center; gap: 0.4rem; color: var(--text-2); text-decoration: none; transition: color 0.15s; }
 .footer-link:hover { color: var(--text); }
 .footer-link svg { opacity: 0.8; }
+.footer-disclaimer { max-width: 500px; text-align: center; color: var(--text-3); line-height: 1.6; font-size: 0.65rem; }
 
 /* ── Mobile Responsive ───────────────────────── */
 @media (max-width: 768px) {
   .main { padding: 1.5rem 1rem 3rem; }
   .hero-title { font-size: 2.4rem; }
-  .how-section { margin-top: 3rem; padding-top: 2rem; }
+  .hero-label-group { flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+  .beta-notice { flex-direction: column; gap: 1rem; padding: 1.25rem; }
+  .how-section { margin-top: 2rem; padding-top: 2rem; }
   .how-title { font-size: 1.5rem; }
+  .feedback-section { margin-top: 2rem; padding-top: 2rem; }
+  .feedback-title { font-size: 1.3rem; }
+  .feedback-options { flex-direction: column; align-items: center; }
+  .feedback-btn { width: 100%; max-width: 280px; justify-content: center; }
+  .github-cta { margin-top: 2rem; padding: 1.5rem; }
+  .github-cta-title { font-size: 1.1rem; }
   .sample-grid { flex-wrap: wrap; }
   .sample-btn { width: calc(50% - 0.375rem); }
-  .footer { flex-direction: column; gap: 0.75rem; text-align: center; }
-  .footer-left, .footer-right { justify-content: center; }
+  .footer { padding: 1.5rem 1rem; }
+  .footer-links { flex-wrap: wrap; justify-content: center; gap: 1rem; }
 }
