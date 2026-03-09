@@ -11,6 +11,9 @@ venv/
 dist/
 build/
 
+# HF Space (separate repo)
+hf-space/
+
 # Node
 node_modules/
 npm-debug.log*
