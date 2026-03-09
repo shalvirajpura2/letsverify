@@ -167,7 +167,6 @@ const SIGNAL_META = {
     aiMeans: "AI watermark patterns detected",
     unclearMeans: "Watermark analysis inconclusive"
   },
-  },
   frequency: { 
     name: "Frequency Spectrum",
     type: "Signal Processing",
