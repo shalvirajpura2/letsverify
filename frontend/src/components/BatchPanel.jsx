@@ -11,13 +11,23 @@ const CLASS_COLORS = {
 }
 
 const SHORT_LABELS = {
-  ai_generated:  "AI",
+  ai_generated:  "AI Generated",
   likely_ai:     "Likely AI",
   possibly_ai:   "Possibly AI",
   uncertain:     "Uncertain",
   possibly_real: "Possibly Real",
   likely_real:   "Likely Real",
-  real:          "Real",
+  real:          "Real Photo",
+}
+
+const VERDICT_DESCRIPTIONS = {
+  ai_generated:  "Most likely created by AI",
+  likely_ai:     "Probably AI-generated",
+  possibly_ai:   "May be AI-generated",
+  uncertain:     "Unable to determine",
+  possibly_real: "Probably a real photo",
+  likely_real:   "Most likely authentic",
+  real:          "Genuine photograph",
 }
 
 export default function BatchPanel({ api_url }) {
@@ -25,6 +35,7 @@ export default function BatchPanel({ api_url }) {
   const [results, set_results] = useState({})
   const [running, set_running] = useState(false)
   const [progress, set_progress] = useState(0)
+  const [selected_card, set_selected_card] = useState(null)
 
   const handle_files = (e) => {
     const selected = Array.from(e.target.files).slice(0, 20)
@@ -32,6 +43,14 @@ export default function BatchPanel({ api_url }) {
     set_files(items)
     set_results({})
     set_progress(0)
+    set_selected_card(null)
+  }
+
+  const clear_all = () => {
+    set_files([])
+    set_results({})
+    set_progress(0)
+    set_selected_card(null)
   }
 
   const run_batch = useCallback(async () => {
@@ -66,76 +85,167 @@ export default function BatchPanel({ api_url }) {
   const real_count = Object.values(results).filter(r =>
     ["real","likely_real","possibly_real"].includes(r?.result_class)
   ).length
+  const unc_count = Object.values(results).filter(r => r?.result_class === "uncertain").length
+  const done = Object.keys(results).length
 
   return (
     <div className="batch-panel">
       <div className="batch-header">
-        <div>
-          <h2 className="batch-title">batch analysis</h2>
-          <p className="batch-sub">analyze up to 20 images · results processed sequentially</p>
+        <div className="batch-header-left">
+          <h2 className="batch-title">Multiple Image Analysis</h2>
+          <p className="batch-sub">Upload up to 20 images for quick verification</p>
         </div>
-        <label className="batch-upload-btn">
-          select images
-          <input type="file" accept="image/*" multiple onChange={handle_files} style={{ display: "none" }} />
-        </label>
+        <div className="batch-header-actions">
+          {files.length > 0 && (
+            <button className="batch-clear-btn" onClick={clear_all}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M18 6L6 18M6 6l12 12"/>
+              </svg>
+              Clear All
+            </button>
+          )}
+          <label className="batch-upload-btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            Select Images
+            <input type="file" accept="image/*" multiple onChange={handle_files} style={{ display: "none" }} />
+          </label>
+        </div>
       </div>
 
       {files.length === 0 && (
         <div className="batch-empty">
-          <p>select images above to begin batch analysis</p>
+          <div className="batch-empty-icon">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <rect x="2" y="2" width="8" height="8" rx="1"/>
+              <rect x="14" y="2" width="8" height="8" rx="1"/>
+              <rect x="2" y="14" width="8" height="8" rx="1"/>
+              <rect x="14" y="14" width="8" height="8" rx="1"/>
+            </svg>
+          </div>
+          <p className="batch-empty-title">No images selected</p>
+          <p className="batch-empty-desc">Click "Select Images" above to choose multiple files for batch analysis</p>
         </div>
       )}
 
       {files.length > 0 && (
         <>
-          {Object.keys(results).length > 0 && (
-            <div className="batch-summary">
-              <span className="batch-stat ai-stat">{ai_count} AI-origin</span>
-              <span className="batch-sep">·</span>
-              <span className="batch-stat real-stat">{real_count} real</span>
-              <span className="batch-sep">·</span>
-              <span className="batch-stat unc-stat">{Object.keys(results).length - ai_count - real_count} uncertain</span>
+          {/* Summary Report */}
+          {done > 0 && (
+            <div className="batch-report">
+              <div className="report-header">
+                <h3>Analysis Summary</h3>
+                <span className="report-count">{done} of {files.length} analyzed</span>
+              </div>
+              <div className="report-stats">
+                <div className="report-stat ai">
+                  <span className="stat-number">{ai_count}</span>
+                  <span className="stat-label">AI-Generated</span>
+                </div>
+                <div className="report-stat real">
+                  <span className="stat-number">{real_count}</span>
+                  <span className="stat-label">Real Photos</span>
+                </div>
+                <div className="report-stat uncertain">
+                  <span className="stat-number">{unc_count}</span>
+                  <span className="stat-label">Uncertain</span>
+                </div>
+              </div>
             </div>
           )}
 
-          <div className="batch-grid">
-            {files.map(({ file, preview }, i) => {
-              const res = results[i]
-              const rc = res?.result_class || null
-              const cls = rc ? CLASS_COLORS[rc] : ""
-              const short = rc ? SHORT_LABELS[rc] : null
-              const is_loading = running && !res && i === progress
-
-              return (
-                <div key={i} className={`batch-card ${cls}`}>
-                  <div className="batch-img-wrap">
-                    <img src={preview} alt={file.name} className="batch-img" />
-                    {is_loading && <div className="batch-card-loading"><div className="mini-scan" /></div>}
-                  </div>
-                  <div className="batch-card-info">
-                    <p className="batch-name">{file.name.length > 18 ? file.name.slice(0, 18) + "…" : file.name}</p>
-                    {res ? (
-                      <span className={`batch-verdict ${cls}`}>
-                        {short} · {res.confidence_pct}%
-                      </span>
-                    ) : (
-                      <span className="batch-pending">{is_loading ? "analyzing…" : "pending"}</span>
-                    )}
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-
+          {/* Progress */}
           {running && (
             <div className="batch-progress">
               <div className="batch-prog-bar" style={{ width: `${(progress / files.length) * 100}%` }} />
             </div>
           )}
 
-          <button className="run-batch-btn" onClick={run_batch} disabled={running}>
-            {running ? `analyzing ${progress}/${files.length}…` : `analyze ${files.length} image${files.length !== 1 ? "s" : ""}`}
-          </button>
+          {/* Image Grid */}
+          <div className="batch-grid">
+            {files.map(({ file, preview }, i) => {
+              const res = results[i]
+              const rc = res?.result_class || null
+              const cls = rc ? CLASS_COLORS[rc] : ""
+              const short = rc ? SHORT_LABELS[rc] : null
+              const desc = rc ? VERDICT_DESCRIPTIONS[rc] : null
+              const is_loading = running && !res && i === progress
+              const is_selected = selected_card === i
+
+              return (
+                <div 
+                  key={i} 
+                  className={`batch-card ${cls} ${is_selected ? 'selected' : ''}`}
+                  onClick={() => res && set_selected_card(is_selected ? null : i)}
+                >
+                  <div className="batch-img-wrap">
+                    <img src={preview} alt={file.name} className="batch-img" />
+                    {is_loading && <div className="batch-card-loading"><div className="mini-scan" /></div>}
+                    {res && (
+                      <div className={`batch-status-indicator ${cls}`}>
+                        {["ai_generated","likely_ai","possibly_ai"].includes(rc) ? (
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2"/></svg>
+                        ) : rc === "uncertain" ? (
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                        ) : (
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  <div className="batch-card-info">
+                    <p className="batch-name">{file.name.length > 20 ? file.name.slice(0, 17) + "..." : file.name}</p>
+                    {res ? (
+                      <div className="batch-result">
+                        <span className={`batch-verdict ${cls}`}>{short}</span>
+                        <span className="batch-confidence">{res.confidence_pct || Math.round((res.confidence ?? 0.5) * 100)}%</span>
+                      </div>
+                    ) : (
+                      <span className="batch-pending">{is_loading ? "Analyzing..." : "Waiting..."}</span>
+                    )}
+                  </div>
+                  
+                  {/* Expanded Detail */}
+                  {is_selected && res && (
+                    <div className="batch-card-detail">
+                      <p className="detail-desc">{desc}</p>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+
+          {/* Action Button */}
+          <div className="batch-actions">
+            <button className="run-batch-btn" onClick={run_batch} disabled={running}>
+              {running ? (
+                <>
+                  <span className="spinner-small"></span>
+                  Analyzing {progress}/{files.length}...
+                </>
+              ) : done > 0 ? (
+                <>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                    <path d="M3 3v5h5"/>
+                  </svg>
+                  Re-analyze All
+                </>
+              ) : (
+                <>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <circle cx="12" cy="12" r="10"/>
+                    <polygon points="10 8 16 12 10 16 10 8"/>
+                  </svg>
+                  Analyze {files.length} Image{files.length !== 1 ? "s" : ""}
+                </>
+              )}
+            </button>
+          </div>
         </>
       )}
     </div>

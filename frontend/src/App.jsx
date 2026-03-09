@@ -145,7 +145,7 @@ export default function App() {
               <UploadZone on_file={analyze_image} loading={loading} preview={preview} on_reset={reset} />
               {!preview && !loading && (
                 <div className="sample-section">
-                  <p className="sample-label">Or try a sample image:</p>
+                  <p className="sample-label">Or try a sample:</p>
                   <div className="sample-grid">
                     {SAMPLE_IMAGES.map((img, i) => (
                       <button 
@@ -174,7 +174,7 @@ export default function App() {
                       Demo Mode — Displaying simulated results.
                     </div>
                   )}
-                  <ResultPanel result={result} loading={loading} />
+                  <ResultPanel result={result} loading={loading} on_reset={reset} />
                 </>
               ) : (
                 <ToolSidebar />
@@ -524,46 +524,52 @@ function LandingFooter() {
 function ToolHeader({ mode, set_mode, on_back }) {
   return (
     <header className="tool-header">
-      <button className="back-btn" onClick={on_back}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="M19 12H5M12 19l-7-7 7-7"/>
-        </svg>
-        Back
-      </button>
-      
-      <div className="tool-nav">
-        <button 
-          className={`tool-nav-btn ${mode === "single" ? "active" : ""}`}
-          onClick={() => set_mode("single")}
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <rect x="3" y="3" width="18" height="18" rx="2"/>
+      <div className="tool-header-left">
+        <button className="back-btn" onClick={on_back}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M19 12H5M12 19l-7-7 7-7"/>
           </svg>
-          Single
+          <span>Back</span>
         </button>
-        <button 
-          className={`tool-nav-btn ${mode === "multiple" ? "active" : ""}`}
-          onClick={() => set_mode("multiple")}
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
-            <rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>
-          </svg>
-          Multiple
-        </button>
+        <div className="mode-indicator">
+          {mode === "single" ? (
+            <>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <rect x="3" y="3" width="18" height="18" rx="2"/>
+              </svg>
+              <span>Single Image Analysis</span>
+            </>
+          ) : (
+            <>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
+                <rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>
+              </svg>
+              <span>Multiple Images</span>
+            </>
+          )}
+        </div>
       </div>
       
-      <a 
-        href="https://github.com/shalvirajpura2/letsverify" 
-        target="_blank" 
-        rel="noopener noreferrer" 
-        className="star-btn"
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M12 .587l3.668 7.568 8.332 1.151-6.064 5.828 1.48 8.279-7.416-3.967-7.417 3.967 1.481-8.279-6.064-5.828 8.332-1.151z"/>
-        </svg>
-        <span>Star</span>
-      </a>
+      <div className="tool-header-right">
+        <button 
+          className="mode-switch-btn"
+          onClick={() => set_mode(mode === "single" ? "multiple" : "single")}
+        >
+          {mode === "single" ? "Analyze Multiple" : "Analyze Single"}
+        </button>
+        <a 
+          href="https://github.com/shalvirajpura2/letsverify" 
+          target="_blank" 
+          rel="noopener noreferrer" 
+          className="star-btn tool-star"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 .587l3.668 7.568 8.332 1.151-6.064 5.828 1.48 8.279-7.416-3.967-7.417 3.967 1.481-8.279-6.064-5.828 8.332-1.151z"/>
+          </svg>
+          <span>Star on GitHub</span>
+        </a>
+      </div>
     </header>
   )
 }
@@ -571,38 +577,68 @@ function ToolHeader({ mode, set_mode, on_back }) {
 function ToolSidebar() {
   return (
     <div className="tool-sidebar">
-      <div className="sidebar-icon">
-        <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-          <polyline points="17 8 12 3 7 8"/>
-          <line x1="12" y1="3" x2="12" y2="15"/>
-        </svg>
+      <div className="sidebar-header">
+        <h3 className="sidebar-title">How it works</h3>
+        <p className="sidebar-subtitle">Our AI runs 4 independent tests</p>
       </div>
-      <h3 className="sidebar-title">Upload an image to analyze</h3>
-      <p className="sidebar-desc">
-        Drag & drop or click the upload area. We'll run a full forensic analysis using 4 independent detection methods.
-      </p>
-      <div className="sidebar-features">
-        <div className="sidebar-feature">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-          <span>AI Detection Model</span>
+      
+      <div className="analysis-methods">
+        <div className="method-item">
+          <div className="method-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>
+            </svg>
+          </div>
+          <div className="method-info">
+            <span className="method-name">AI Detection Model</span>
+            <span className="method-desc">Neural network trained on millions of images</span>
+          </div>
         </div>
-        <div className="sidebar-feature">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
-          <span>Metadata Analysis</span>
+        
+        <div className="method-item">
+          <div className="method-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>
+            </svg>
+          </div>
+          <div className="method-info">
+            <span className="method-name">Metadata Analysis</span>
+            <span className="method-desc">Checks for camera EXIF data</span>
+          </div>
         </div>
-        <div className="sidebar-feature">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 3v18h18"/><path d="M18.7 8l-5.1 5.2-2.8-2.7L7 14.3"/></svg>
-          <span>Frequency Analysis</span>
+        
+        <div className="method-item">
+          <div className="method-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M3 3v18h18"/><path d="M18.7 8l-5.1 5.2-2.8-2.7L7 14.3"/>
+            </svg>
+          </div>
+          <div className="method-info">
+            <span className="method-name">Frequency Analysis</span>
+            <span className="method-desc">Detects spectral patterns in pixels</span>
+          </div>
         </div>
-        <div className="sidebar-feature">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83"/></svg>
-          <span>Noise Patterns</span>
+        
+        <div className="method-item">
+          <div className="method-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83"/>
+            </svg>
+          </div>
+          <div className="method-info">
+            <span className="method-name">Noise Patterns</span>
+            <span className="method-desc">Analyzes camera sensor noise</span>
+          </div>
         </div>
       </div>
-      <div className="sidebar-note">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-        <span>Your images are never stored</span>
+      
+      <div className="sidebar-footer">
+        <div className="privacy-badge">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+          <span>Images processed locally, never stored</span>
+        </div>
       </div>
     </div>
   )
