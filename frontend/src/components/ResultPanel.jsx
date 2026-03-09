@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react"
 
-// Analysis steps shown during loading
 const ANALYSIS_STEPS = [
-  { text: "Preprocessing image...", duration: 800 },
-  { text: "Running AI classifier model...", duration: 2000 },
-  { text: "Extracting EXIF metadata...", duration: 600 },
-  { text: "Analyzing frequency domain patterns...", duration: 1200 },
-  { text: "Computing noise statistics...", duration: 1000 },
-  { text: "Fusing signals & calibrating...", duration: 1500 },
-  { text: "Generating forensic report...", duration: 800 },
+  { text: "Preprocessing image...", duration: 600 },
+  { text: "Running AI model ensemble...", duration: 1800 },
+  { text: "Analyzing visual semantics (CLIP)...", duration: 1200 },
+  { text: "Extracting EXIF metadata...", duration: 500 },
+  { text: "Analyzing JPEG compression...", duration: 800 },
+  { text: "Analyzing frequency patterns...", duration: 1000 },
+  { text: "Computing noise statistics...", duration: 800 },
+  { text: "Fusing 6 signals & calibrating...", duration: 1200 },
 ]
 
 // Maps result_class from backend to display config
@@ -64,18 +64,33 @@ const VERDICT_CONFIG = {
   },
 }
 
-// Human-friendly signal explanations
 const SIGNAL_META = {
   ai_model: { 
-    name: "AI Pattern Detection",
-    type: "Neural Network Model",
-    whatItDoes: "A trained AI model that scans for visual patterns typically found in AI-generated images",
-    realMeans: "No obvious AI generation patterns detected",
-    aiMeans: "Found patterns common in AI-generated images",
-    unclearMeans: "Some unusual patterns, but not definitively AI"
+    name: "AI Model Ensemble",
+    type: "3 Neural Networks",
+    whatItDoes: "Three specialized AI detectors vote on whether the image shows synthetic patterns",
+    realMeans: "Models agree this looks like a real photograph",
+    aiMeans: "Models detect AI generation signatures",
+    unclearMeans: "Models show disagreement or low confidence"
+  },
+  clip: { 
+    name: "Visual Semantics (CLIP)",
+    type: "Semantic Analyzer",
+    whatItDoes: "Analyzes visual consistency and texture patterns using CLIP embeddings",
+    realMeans: "Natural semantic consistency throughout image",
+    aiMeans: "Detected semantic inconsistencies typical of AI",
+    unclearMeans: "Visual semantics are ambiguous"
+  },
+  jpeg: { 
+    name: "JPEG Compression Analysis",
+    type: "Compression Forensics",
+    whatItDoes: "Examines JPEG artifacts and compression patterns for manipulation signs",
+    realMeans: "Compression patterns match real camera output",
+    aiMeans: "Unusual compression artifacts detected",
+    unclearMeans: "Compression analysis inconclusive"
   },
   metadata: { 
-    name: "EXIF Metadata Analysis",
+    name: "EXIF Metadata",
     type: "Metadata Detector",
     whatItDoes: "Checks for camera information (EXIF data) that real cameras embed in photos",
     realMeans: "Found camera info (model, date, settings)",
@@ -83,19 +98,19 @@ const SIGNAL_META = {
     unclearMeans: "Limited or stripped camera data"
   },
   frequency: { 
-    name: "Frequency Analysis",
+    name: "Frequency Spectrum",
     type: "Signal Processing",
-    whatItDoes: "Analyzes the frequency spectrum to detect unnatural color and tone distributions",
-    realMeans: "Natural frequency distribution typical of real photos",
-    aiMeans: "Unusual frequency patterns that AI often produces",
+    whatItDoes: "Analyzes frequency patterns including VAE artifacts from diffusion models",
+    realMeans: "Natural 1/f² frequency distribution",
+    aiMeans: "Detected AI-typical frequency artifacts",
     unclearMeans: "Frequency patterns don't clearly indicate either"
   },
   noise: { 
-    name: "Noise Pattern Analysis",
-    type: "Sensor Noise Detector",
-    whatItDoes: "Examines the image for natural sensor noise that real cameras produce",
-    realMeans: "Contains natural noise from a camera sensor",
-    aiMeans: "Missing the natural noise real cameras produce",
+    name: "Noise Forensics",
+    type: "Sensor Analysis",
+    whatItDoes: "Examines noise patterns, gradient consistency, and sensor signatures",
+    realMeans: "Natural camera sensor noise detected",
+    aiMeans: "Unnaturally smooth or synthetic noise pattern",
     unclearMeans: "Noise pattern is ambiguous"
   },
 }
