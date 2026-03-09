@@ -34,7 +34,7 @@ export default function Header({ mode, set_mode }) {
               <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
               <rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>
             </svg>
-            Batch
+            Multiple
           </button>
         </div>
       </nav>
@@ -53,7 +53,7 @@ export default function Header({ mode, set_mode }) {
         <button 
           className={`mobile-mode-btn ${mode === "batch" ? "active" : ""}`}
           onClick={() => set_mode("batch")}
-          aria-label="Batch mode"
+          aria-label="Analyze multiple images"
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
