@@ -9,7 +9,7 @@ const API_URL = import.meta.env.VITE_API_URL || "https://rshalvi-letsverify-api.
 // Sample images for demo
 const SAMPLE_IMAGES = [
   { url: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=800", label: "Mountain", type: "real" },
-  { url: "https://replicate.delivery/pbxt/sWeZFxVsUjIvqLSc2JkUkGNwNJJoFuKeFeiLfyFOVJoypKhRA/out-0.png", label: "AI Landscape", type: "ai" },
+  { url: "https://images.unsplash.com/photo-1620641788421-7a1c342ea42e?w=800", label: "Digital Art", type: "ai" },
   { url: "https://images.unsplash.com/photo-1518791841217-8f162f1e1131?w=800", label: "Cat Photo", type: "real" },
 ]
 
@@ -208,7 +208,17 @@ function LandingHeader() {
         <nav className="landing-nav">
           <a href="#features">Features</a>
           <a href="#how-it-works">How It Works</a>
-          <a href="https://github.com/shalvirajpura2/letsverify" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a 
+            href="https://github.com/shalvirajpura2/letsverify" 
+            target="_blank" 
+            rel="noopener noreferrer"
+            className="star-btn"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 .587l3.668 7.568 8.332 1.151-6.064 5.828 1.48 8.279-7.416-3.967-7.417 3.967 1.481-8.279-6.064-5.828 8.332-1.151z"/>
+            </svg>
+            <span>Star on GitHub</span>
+          </a>
         </nav>
       </div>
     </header>
@@ -305,7 +315,7 @@ function DemoSection() {
         
         <div className="demo-card ai">
           <div className="demo-img-wrap">
-            <img src="https://replicate.delivery/pbxt/sWeZFxVsUjIvqLSc2JkUkGNwNJJoFuKeFeiLfyFOVJoypKhRA/out-0.png" alt="AI generated" />
+            <img src="https://images.unsplash.com/photo-1620641788421-7a1c342ea42e?w=600" alt="AI generated" />
             <div className="demo-overlay">
               <span className="demo-verdict ai">AI Generated</span>
               <span className="demo-confidence">94% Confidence</span>
@@ -562,7 +572,7 @@ function ToolSidebar() {
   return (
     <div className="tool-sidebar">
       <div className="sidebar-icon">
-        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+        <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
           <polyline points="17 8 12 3 7 8"/>
           <line x1="12" y1="3" x2="12" y2="15"/>
@@ -570,14 +580,29 @@ function ToolSidebar() {
       </div>
       <h3 className="sidebar-title">Upload an image to analyze</h3>
       <p className="sidebar-desc">
-        Drag & drop or click the upload area on the left. 
-        We'll analyze it using 4 different detection methods.
+        Drag & drop or click the upload area. We'll run a full forensic analysis using 4 independent detection methods.
       </p>
-      <div className="sidebar-methods">
-        <span>AI Model</span>
-        <span>Metadata</span>
-        <span>Frequency</span>
-        <span>Noise</span>
+      <div className="sidebar-features">
+        <div className="sidebar-feature">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+          <span>AI Detection Model</span>
+        </div>
+        <div className="sidebar-feature">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+          <span>Metadata Analysis</span>
+        </div>
+        <div className="sidebar-feature">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 3v18h18"/><path d="M18.7 8l-5.1 5.2-2.8-2.7L7 14.3"/></svg>
+          <span>Frequency Analysis</span>
+        </div>
+        <div className="sidebar-feature">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83"/></svg>
+          <span>Noise Patterns</span>
+        </div>
+      </div>
+      <div className="sidebar-note">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <span>Your images are never stored</span>
       </div>
     </div>
   )
