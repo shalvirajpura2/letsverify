@@ -20,7 +20,7 @@ export default function App() {
   const [loading, set_loading] = useState(false)
   const [preview, set_preview] = useState(null)
   const [api_status, set_api_status] = useState("checking")
-  const [is_demo, set_is_demo] = useState(false)
+  const [request_error, set_request_error] = useState("")
   const [staged_file, set_staged_file] = useState(null) // File staged for analysis
   const [stopped, set_stopped] = useState(false) // Analysis was stopped by user
   
@@ -51,6 +51,7 @@ export default function App() {
     set_mode(null)
     set_result(null)
     set_preview(null)
+    set_request_error("")
   }
 
   // Stage a file for analysis (show preview, wait for user to click Analyze)
@@ -58,6 +59,7 @@ export default function App() {
     set_staged_file(file)
     set_result(null)
     set_stopped(false)
+    set_request_error("")
     const reader = new FileReader()
     reader.onload = (e) => set_preview(e.target.result)
     reader.readAsDataURL(file)
@@ -79,8 +81,8 @@ export default function App() {
     
     set_loading(true)
     set_result(null)
-    set_is_demo(false)
     set_stopped(false)
+    set_request_error("")
     
     if (api_status !== "online") set_api_status("waking")
     
@@ -92,17 +94,16 @@ export default function App() {
         body: form,
         signal: abort_controller_ref.current.signal
       })
-      if (!res.ok) throw new Error("detection failed")
+      if (!res.ok) throw new Error(await get_error_message(res))
       const data = await res.json()
       set_result(data)
       set_api_status("online")
     } catch (err) {
       if (err.name === 'AbortError') {
-        // User cancelled - don't show demo result
         return
       }
-      set_is_demo(true)
-      set_result(demo_result(file.name))
+      set_request_error(err.message || "Analysis failed. Please try again.")
+      if (api_status !== "online") set_api_status("offline")
     } finally {
       set_loading(false)
       abort_controller_ref.current = null
@@ -118,8 +119,9 @@ export default function App() {
     
     set_loading(true)
     set_result(null)
-    set_is_demo(false)
     set_preview(url)
+    set_stopped(false)
+    set_request_error("")
     
     try {
       const response = await fetch(url, { signal: abort_controller_ref.current.signal })
@@ -132,22 +134,21 @@ export default function App() {
         body: form,
         signal: abort_controller_ref.current.signal
       })
-      if (!res.ok) throw new Error("detection failed")
+      if (!res.ok) throw new Error(await get_error_message(res))
       const data = await res.json()
       set_result(data)
       set_api_status("online")
     } catch (err) {
       if (err.name === 'AbortError') {
-        // User cancelled - don't show demo result
         return
       }
-      set_is_demo(true)
-      set_result(demo_result(filename))
+      set_request_error(err.message || "Analysis failed. Please try again.")
+      if (api_status !== "online") set_api_status("offline")
     } finally {
       set_loading(false)
       abort_controller_ref.current = null
     }
-  }, [])
+  }, [api_status])
 
   const stop_analysis = useCallback(() => {
     if (abort_controller_ref.current) {
@@ -161,9 +162,9 @@ export default function App() {
   const reset = () => { 
     set_result(null)
     set_preview(null)
-    set_is_demo(false)
     set_staged_file(null)
     set_stopped(false)
+    set_request_error("")
   }
 
   // Landing Page View
@@ -198,7 +199,7 @@ export default function App() {
       {api_status === "offline" && (
         <div className="status-banner offline">
           <span className="status-dot"></span>
-          Server offline — demo mode active
+          Analysis service is currently unavailable
           <button className="retry-btn" onClick={check_api_health}>retry</button>
         </div>
       )}
@@ -267,13 +268,13 @@ export default function App() {
               
               {/* Right: Results Section */}
               <div className="results-section">
-                {is_demo && result && (
+                {request_error && !loading && !result && !stopped && (
                   <div className="demo-notice">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                       <circle cx="12" cy="12" r="10"/>
                       <path d="M12 16v-4M12 8h.01"/>
                     </svg>
-                    Demo mode — simulated results
+                    {request_error}
                   </div>
                 )}
                 {(result || loading || stopped) ? (
@@ -316,7 +317,7 @@ export default function App() {
                   <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
                   <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
                 </svg>
-                <span>Images processed locally. We never store your uploads.</span>
+                <span>Images are analyzed securely in memory and are not stored after processing.</span>
               </div>
             </div>
           </div>
@@ -596,7 +597,7 @@ function TrustSection() {
           </svg>
           <div>
             <h4>Privacy First</h4>
-            <p>Images analyzed in memory, never saved</p>
+            <p>Images are analyzed securely and not retained after processing</p>
           </div>
         </div>
         <div className="trust-item-landing">
@@ -782,7 +783,7 @@ function ToolSidebar() {
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
           </svg>
-          <span>Images processed locally, never stored</span>
+          <span>Secure in-memory analysis with no retained uploads</span>
         </div>
       </div>
     </div>
@@ -793,60 +794,16 @@ function ToolSidebar() {
 // DEMO FALLBACK
 // ═══════════════════════════════════════════════════════════════
 
-function demo_result(filename) {
-  const hash = filename.split("").reduce((a, c) => a + c.charCodeAt(0), 0)
-  const bucket = hash % 4
+async function get_error_message(response) {
+  try {
+    const payload = await response.json()
+    if (typeof payload?.detail === "string" && payload.detail.trim()) {
+      return payload.detail
+    }
+  } catch {}
 
-  const demos = [
-    {
-      result: "AI Generated", result_class: "ai_generated",
-      confidence: 0.91, confidence_pct: 91.0,
-      model_available: true, consensus_conflict: false,
-      verdict: ["trained AI detector strongly indicates synthetic origin", "no camera EXIF metadata — common in AI-generated images", "frequency spectrum shows AI generation artifacts"],
-      signals: {
-        ai_model:  { score: 0.92, signal: "model strongly indicates AI generation" },
-        metadata:  { score: 0.72, signal: "no camera metadata — missing EXIF is common in AI images" },
-        frequency: { score: 0.74, signal: "frequency spectrum strongly suggests AI generation" },
-        noise:     { score: 0.68, signal: "noise pattern strongly suggests AI generation" },
-      }
-    },
-    {
-      result: "Real Photograph", result_class: "real",
-      confidence: 0.11, confidence_pct: 89.0,
-      model_available: true, consensus_conflict: false,
-      verdict: ["trained AI detector strongly indicates authentic origin", "rich camera metadata strongly indicates real photograph", "frequency distribution follows natural 1/f² law"],
-      signals: {
-        ai_model:  { score: 0.08, signal: "model strongly indicates real photograph" },
-        metadata:  { score: 0.12, signal: "rich camera metadata: 6 camera fields, GPS data" },
-        frequency: { score: 0.22, signal: "frequency distribution consistent with real photograph" },
-        noise:     { score: 0.19, signal: "noise pattern consistent with real camera sensor" },
-      }
-    },
-    {
-      result: "Uncertain", result_class: "uncertain",
-      confidence: 0.50, confidence_pct: 50.0,
-      model_available: true, consensus_conflict: true,
-      verdict: ["AI classifier returned uncertain prediction", "partial metadata — some camera fields present", "frequency analysis inconclusive"],
-      signals: {
-        ai_model:  { score: 0.52, signal: "model prediction uncertain — borderline image" },
-        metadata:  { score: 0.42, signal: "partial metadata — some camera fields present" },
-        frequency: { score: 0.48, signal: "frequency analysis inconclusive" },
-        noise:     { score: 0.55, signal: "noise analysis inconclusive" },
-      }
-    },
-    {
-      result: "Likely AI Generated", result_class: "likely_ai",
-      confidence: 0.74, confidence_pct: 74.0,
-      model_available: true, consensus_conflict: false,
-      verdict: ["trained AI detector suggests possible AI generation", "no camera EXIF metadata", "noise pattern is unnaturally smooth — typical of AI images"],
-      signals: {
-        ai_model:  { score: 0.71, signal: "model suggests possible AI generation" },
-        metadata:  { score: 0.72, signal: "no camera metadata" },
-        frequency: { score: 0.58, signal: "frequency artifacts suggest possible AI generation" },
-        noise:     { score: 0.67, signal: "noise pattern strongly suggests AI generation" },
-      }
-    },
-  ]
-
-  return { filename, ...demos[bucket] }
+  if (response.status === 413) return "File too large to analyze."
+  if (response.status === 415) return "Unsupported image format."
+  if (response.status >= 500) return "Analysis failed on the server. Please try again."
+  return "Analysis failed. Please try again."
 }
