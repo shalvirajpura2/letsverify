@@ -6,6 +6,7 @@ const CLASS_COLORS = {
   likely_ai:     "likely-ai",
   possibly_ai:   "possibly-ai",
   uncertain:     "uncertain",
+  error:         "uncertain",
   possibly_real: "possibly-real",
   likely_real:   "likely-real",
   real:          "real",
@@ -16,6 +17,7 @@ const SHORT_LABELS = {
   likely_ai:     "Likely AI",
   possibly_ai:   "Possibly AI",
   uncertain:     "Uncertain",
+  error:         "Failed",
   possibly_real: "Possibly Real",
   likely_real:   "Likely Real",
   real:          "Real Photo",
@@ -88,6 +90,9 @@ export default function BatchPanel({ api_url }) {
           body: form,
           signal: abort_controller_ref.current?.signal
         })
+        if (!res.ok) {
+          throw new Error(await get_error_message(res))
+        }
         const data = await res.json()
         set_results(prev => ({ ...prev, [i]: data }))
       } catch (err) {
@@ -95,8 +100,11 @@ export default function BatchPanel({ api_url }) {
         set_results(prev => ({
           ...prev,
           [i]: {
-            result: "Uncertain", result_class: "uncertain",
-            confidence_pct: 50, filename: file.name
+            result: "Analysis Failed",
+            result_class: "error",
+            confidence_pct: 0,
+            filename: file.name,
+            error: err.message || "Analysis failed.",
           }
         }))
       }
@@ -362,6 +370,10 @@ function DetailModal({ result, preview, filename, on_close }) {
 
             <p className="modal-summary">{cfg.humanDesc}</p>
 
+            {result.error && (
+              <p className="modal-summary">{result.error}</p>
+            )}
+
             {/* Signal Breakdown */}
             <div className="modal-signals">
               <h4 className="modal-signals-title">Analysis Breakdown</h4>
@@ -400,4 +412,18 @@ function DetailModal({ result, preview, filename, on_close }) {
 
 function get_confidence_pct(result) {
   return Math.round(result?.confidence_pct ?? ((result?.confidence ?? 0.5) * 100))
+}
+
+async function get_error_message(response) {
+  try {
+    const payload = await response.json()
+    if (typeof payload?.detail === "string" && payload.detail.trim()) {
+      return payload.detail
+    }
+  } catch {}
+
+  if (response.status === 413) return "File too large to analyze."
+  if (response.status === 415) return "Unsupported image format."
+  if (response.status >= 500) return "Analysis failed on the server. Please try again."
+  return "Analysis failed. Please try again."
 }
