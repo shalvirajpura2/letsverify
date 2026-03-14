@@ -35,9 +35,12 @@ class DetectResponse(BaseModel):
     result_class: str
     confidence: float
     confidence_pct: float
+    confidence_band: str
     signals: dict[str, dict[str, Any]]
     filename: str
     verdict: list[str]
+    assessment_summary: str
+    evidence_summary: list[str]
     model_available: bool
     consensus_conflict: bool
     signal_agreement: str

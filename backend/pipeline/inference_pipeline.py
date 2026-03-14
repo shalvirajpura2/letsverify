@@ -222,6 +222,7 @@ async def run_pipeline(image_bytes: bytes, filename: str) -> dict:
     
     conf_distance = abs(fused_score - 0.5)
     confidence_pct = round(50 + conf_distance * 100, 1)
+    confidence_band = _confidence_band(conf_distance)
     signal_agreement = _signal_agreement(consensus_conflict, model_low_conf, primary_score if forensic_scores else 0.5, forensic_avg if forensic_scores else 0.5)
     reliability_band, warnings = _reliability_band(
         model_available=model_available,
@@ -230,15 +231,20 @@ async def run_pipeline(image_bytes: bytes, filename: str) -> dict:
         active_signals=active_signals,
         total_signals=len(weights),
     )
+    evidence_summary = _evidence_summary(signals, fused_score)
+    assessment_summary = _assessment_summary(result_class, confidence_band, reliability_band)
     
     return {
         "result": result_label,
         "result_class": result_class,
         "confidence": round(fused_score, 4),
         "confidence_pct": confidence_pct,
+        "confidence_band": confidence_band,
         "signals": signals,
         "filename": filename,
         "verdict": _verdict_text(signals, fused_score),
+        "assessment_summary": assessment_summary,
+        "evidence_summary": evidence_summary,
         "model_available": model_available,
         "consensus_conflict": consensus_conflict,
         "signal_agreement": signal_agreement,
@@ -366,6 +372,14 @@ def _signal_agreement(consensus_conflict: bool, model_low_conf: bool, primary_sc
     return "mixed"
 
 
+def _confidence_band(conf_distance: float) -> str:
+    if conf_distance >= 0.34:
+        return "high"
+    if conf_distance >= 0.2:
+        return "medium"
+    return "low"
+
+
 def _reliability_band(
     model_available: bool,
     model_low_conf: bool,
@@ -392,3 +406,59 @@ def _reliability_band(
     if consensus_conflict or active_ratio < 0.5:
         return "low", warnings
     return "medium", warnings
+
+
+def _assessment_summary(result_class: str, confidence_band: str, reliability_band: str) -> str:
+    confidence_text = {
+        "high": "high-confidence",
+        "medium": "moderate-confidence",
+        "low": "low-confidence",
+    }[confidence_band]
+    reliability_text = {
+        "high": "high-reliability",
+        "medium": "moderate-reliability",
+        "low": "reduced-reliability",
+    }[reliability_band]
+
+    if result_class in {"ai_generated", "likely_ai", "possibly_ai"}:
+        return f"This image is assessed as likely synthetic with {confidence_text} evidence and {reliability_text} analysis conditions."
+    if result_class in {"real", "likely_real", "possibly_real"}:
+        return f"This image is assessed as likely camera-captured with {confidence_text} evidence and {reliability_text} analysis conditions."
+    return f"This image remains inconclusive under {confidence_text} evidence and {reliability_text} analysis conditions."
+
+
+def _evidence_summary(signals: dict, fused_score: float) -> list[str]:
+    evidence = []
+    verdict_items = _verdict_text(signals, fused_score)
+
+    if verdict_items:
+        evidence.append(verdict_items[0])
+
+    ai_model = signals.get("ai_model", {})
+    if ai_model.get("low_confidence"):
+        evidence.append("Primary AI ensemble reported uncertainty")
+
+    metadata = signals.get("metadata", {})
+    if metadata.get("ai_software_detected"):
+        evidence.append("Metadata contains software markers associated with AI generation")
+    elif metadata.get("has_gps"):
+        evidence.append("Metadata contains location information consistent with camera capture")
+
+    c2pa = signals.get("c2pa", {})
+    if c2pa.get("strong_provenance"):
+        evidence.append("Content provenance markers support authentic capture history")
+
+    if fused_score > 0.5 and "natural sensor noise" in verdict_items:
+        evidence.append("Some forensic signals still resemble natural camera capture")
+    elif fused_score < 0.5 and "AI frequency artifacts detected" in verdict_items:
+        evidence.append("Some forensic signals still resemble synthetic generation")
+
+    if not evidence:
+        evidence.append("Available forensic signals were not strong enough to produce a clear explanation")
+
+    unique_evidence = []
+    for item in evidence:
+        if item not in unique_evidence:
+            unique_evidence.append(item)
+
+    return unique_evidence[:4]
