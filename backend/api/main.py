@@ -2,8 +2,10 @@
 LetsVerify FastAPI backend.
 """
 import logging
+from typing import Any
 from fastapi import FastAPI, File, UploadFile, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 from pipeline.inference_pipeline import run_pipeline
 
 logging.basicConfig(level=logging.INFO)
@@ -23,12 +25,35 @@ _ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif", "image/b
 _MAX_SIZE_MB = 20
 
 
-@app.get("/health")
+class HealthResponse(BaseModel):
+    status: str
+    version: str
+
+
+class DetectResponse(BaseModel):
+    result: str
+    result_class: str
+    confidence: float
+    confidence_pct: float
+    signals: dict[str, dict[str, Any]]
+    filename: str
+    verdict: list[str]
+    model_available: bool
+    consensus_conflict: bool
+    signal_agreement: str
+    reliability_band: str
+    warnings: list[str] = Field(default_factory=list)
+    active_detectors: int
+    has_face: bool
+    weights_used: dict[str, float]
+
+
+@app.get("/health", response_model=HealthResponse)
 def health():
     return {"status": "ok", "version": "2.0.0"}
 
 
-@app.post("/detect")
+@app.post("/detect", response_model=DetectResponse)
 async def detect(file: UploadFile = File(...)):
     if file.content_type not in _ALLOWED_TYPES:
         raise HTTPException(status_code=415, detail=f"Unsupported file type: {file.content_type}")
