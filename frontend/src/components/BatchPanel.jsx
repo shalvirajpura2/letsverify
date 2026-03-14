@@ -343,6 +343,10 @@ function DetailModal({ result, preview, filename, on_close }) {
   const rc = result.result_class || _infer_class(result.result)
   const cfg = VERDICT_CONFIG[rc] || VERDICT_CONFIG["uncertain"]
   const confidence_pct = get_confidence_pct(result)
+  const confidence_band = get_band_label("confidence", result.confidence_band || "medium")
+  const reliability_band = get_band_label("reliability", result.reliability_band || "medium")
+  const signal_agreement = get_band_label("agreement", result.signal_agreement || "mixed")
+  const summary_text = result.assessment_summary || cfg.humanDesc
 
   return (
     <div className="detail-modal-backdrop" onClick={on_close}>
@@ -368,7 +372,11 @@ function DetailModal({ result, preview, filename, on_close }) {
               <span className="modal-verdict-conf">{confidence_pct}% confidence</span>
             </div>
 
-            <p className="modal-summary">{cfg.humanDesc}</p>
+            <p className="modal-summary">{summary_text}</p>
+
+            <p className="modal-summary">
+              {confidence_band} / {reliability_band} / {signal_agreement}
+            </p>
 
             {result.error && (
               <p className="modal-summary">{result.error}</p>
@@ -412,6 +420,28 @@ function DetailModal({ result, preview, filename, on_close }) {
 
 function get_confidence_pct(result) {
   return Math.round(result?.confidence_pct ?? ((result?.confidence ?? 0.5) * 100))
+}
+
+function get_band_label(kind, value) {
+  const labels = {
+    confidence: {
+      high: "High confidence",
+      medium: "Moderate confidence",
+      low: "Low confidence",
+    },
+    reliability: {
+      high: "High reliability",
+      medium: "Moderate reliability",
+      low: "Reduced reliability",
+    },
+    agreement: {
+      strong: "Strong agreement",
+      mixed: "Mixed agreement",
+      weak: "Weak agreement",
+    },
+  }
+
+  return labels[kind]?.[value] || value
 }
 
 async function get_error_message(response) {
