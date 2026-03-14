@@ -235,7 +235,7 @@ export default function BatchPanel({ api_url }) {
                     {res ? (
                       <div className="batch-result">
                         <span className={`batch-verdict ${cls}`}>{short}</span>
-                        <span className="batch-confidence">{res.confidence_pct || Math.round((res.confidence ?? 0.5) * 100)}%</span>
+                        <span className="batch-confidence">{get_confidence_pct(res)}%</span>
                       </div>
                     ) : (
                       <span className="batch-pending">{is_loading ? "Analyzing..." : "Waiting..."}</span>
@@ -334,7 +334,7 @@ export default function BatchPanel({ api_url }) {
 function DetailModal({ result, preview, filename, on_close }) {
   const rc = result.result_class || _infer_class(result.result)
   const cfg = VERDICT_CONFIG[rc] || VERDICT_CONFIG["uncertain"]
-  const confidence_pct = Math.round((result.confidence ?? 0.5) * 100)
+  const confidence_pct = get_confidence_pct(result)
 
   return (
     <div className="detail-modal-backdrop" onClick={on_close}>
@@ -396,4 +396,8 @@ function DetailModal({ result, preview, filename, on_close }) {
       </div>
     </div>
   )
+}
+
+function get_confidence_pct(result) {
+  return Math.round(result?.confidence_pct ?? ((result?.confidence ?? 0.5) * 100))
 }

@@ -289,9 +289,11 @@ export default function ResultPanel({ result, loading, on_reset, on_stop, stoppe
 
   const rc = result.result_class || _infer_class(result.result)
   const cfg = VERDICT_CONFIG[rc] || VERDICT_CONFIG["uncertain"]
-  const confidence_pct = Math.round((result.confidence ?? 0.5) * 100)
-  const is_ai_side = ["ai_generated","likely_ai","possibly_ai"].includes(rc)
-  const conflict = result.consensus_conflict
+  const confidence_pct = Math.round(result.confidence_pct ?? ((result.confidence ?? 0.5) * 100))
+  const conflict = result.consensus_conflict || result.signal_agreement === "weak"
+  const reliability_band = result.reliability_band || "medium"
+  const signal_agreement = result.signal_agreement || "mixed"
+  const warnings = Array.isArray(result.warnings) ? result.warnings : []
 
   // Determine icon SVG
   const VerdictIcon = () => {
@@ -340,6 +342,12 @@ export default function ResultPanel({ result, loading, on_reset, on_stop, stoppe
         <p className="summary-text">{cfg.humanDesc}</p>
       </div>
 
+      <div className="result-summary-box">
+        <p className="summary-text">
+          Reliability: <strong>{reliability_band}</strong> • Signal agreement: <strong>{signal_agreement}</strong>
+        </p>
+      </div>
+
       {/* Conflict Warning */}
       {conflict && (
         <div className="conflict-notice">
@@ -348,6 +356,15 @@ export default function ResultPanel({ result, loading, on_reset, on_stop, stoppe
             <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
           </svg>
           <span>Our tests gave mixed results - this verdict may be less reliable</span>
+        </div>
+      )}
+
+      {warnings.length > 0 && (
+        <div className="model-note">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>
+          </svg>
+          <span>{warnings.join(" • ")}</span>
         </div>
       )}
 
