@@ -222,6 +222,14 @@ async def run_pipeline(image_bytes: bytes, filename: str) -> dict:
     
     conf_distance = abs(fused_score - 0.5)
     confidence_pct = round(50 + conf_distance * 100, 1)
+    signal_agreement = _signal_agreement(consensus_conflict, model_low_conf, primary_score if forensic_scores else 0.5, forensic_avg if forensic_scores else 0.5)
+    reliability_band, warnings = _reliability_band(
+        model_available=model_available,
+        model_low_conf=model_low_conf,
+        consensus_conflict=consensus_conflict,
+        active_signals=active_signals,
+        total_signals=len(weights),
+    )
     
     return {
         "result": result_label,
@@ -233,6 +241,9 @@ async def run_pipeline(image_bytes: bytes, filename: str) -> dict:
         "verdict": _verdict_text(signals, fused_score),
         "model_available": model_available,
         "consensus_conflict": consensus_conflict,
+        "signal_agreement": signal_agreement,
+        "reliability_band": reliability_band,
+        "warnings": warnings,
         "active_detectors": active_signals,
         "has_face": has_face,
         "weights_used": {k: round(v, 3) for k, v in weights.items()},
@@ -343,3 +354,41 @@ def _verdict_text(signals: dict, fused_score: float) -> list[str]:
             reasons.append("analysis inconclusive")
 
     return reasons[:6]
+
+
+def _signal_agreement(consensus_conflict: bool, model_low_conf: bool, primary_score: float, forensic_avg: float) -> str:
+    if consensus_conflict:
+        return "weak"
+    if model_low_conf:
+        return "mixed"
+    if abs(primary_score - forensic_avg) <= 0.14:
+        return "strong"
+    return "mixed"
+
+
+def _reliability_band(
+    model_available: bool,
+    model_low_conf: bool,
+    consensus_conflict: bool,
+    active_signals: int,
+    total_signals: int,
+) -> tuple[str, list[str]]:
+    warnings = []
+    active_ratio = active_signals / total_signals if total_signals else 0.0
+
+    if not model_available:
+        warnings.append("AI model ensemble unavailable")
+    elif model_low_conf:
+        warnings.append("AI model ensemble reported low confidence")
+
+    if consensus_conflict:
+        warnings.append("Detectors produced conflicting signals")
+
+    if active_ratio < 0.65:
+        warnings.append("Several detectors were unavailable during analysis")
+
+    if not warnings:
+        return "high", []
+    if consensus_conflict or active_ratio < 0.5:
+        return "low", warnings
+    return "medium", warnings
