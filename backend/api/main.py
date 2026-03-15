@@ -7,6 +7,8 @@ from fastapi import FastAPI, File, UploadFile, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 import numpy as np
 from pydantic import BaseModel, Field
+from detectors.ai_detector import preload_ai_models
+from detectors.clip_detector import preload_clip_model
 from pipeline.inference_pipeline import run_pipeline
 
 logging.basicConfig(level=logging.INFO)
@@ -29,6 +31,7 @@ _MAX_SIZE_MB = 20
 class HealthResponse(BaseModel):
     status: str
     version: str
+    ready: bool = False
 
 
 class DetectResponse(BaseModel):
@@ -70,7 +73,26 @@ def _to_builtin_types(value: Any) -> Any:
 
 @app.get("/health", response_model=HealthResponse)
 def health():
-    return {"status": "ok", "version": "2.0.0"}
+    return {"status": "ok", "version": "2.0.0", "ready": getattr(app.state, "models_ready", False)}
+
+
+@app.on_event("startup")
+def warm_models():
+    app.state.models_ready = False
+    app.state.model_warmup = {}
+
+    try:
+        ai_status = preload_ai_models()
+        clip_status = preload_clip_model()
+        app.state.model_warmup = {
+            "ai_model": ai_status,
+            "clip": clip_status,
+        }
+        app.state.models_ready = True
+        logger.info("model warmup complete")
+    except Exception as exc:
+        app.state.model_warmup = {"error": str(exc)}
+        logger.exception("model warmup failed")
 
 
 @app.post("/detect", response_model=DetectResponse)

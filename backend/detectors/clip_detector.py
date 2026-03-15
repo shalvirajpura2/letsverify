@@ -1,12 +1,14 @@
 import numpy as np
 from PIL import Image
 import io
+import os
 
 _clip_model = None
 _clip_processor = None
 _device = None
 
 _ANALYSIS_SIZE = 224
+_CONSISTENCY_CROP_COUNT = max(1, int(os.getenv("LETSVERIFY_CLIP_CROP_COUNT", "3")))
 
 
 def _load_clip():
@@ -24,6 +26,14 @@ def _load_clip():
         _clip_model.eval()
     
     return _clip_model, _clip_processor, _device
+
+
+def preload_clip_model() -> dict:
+    model, _, device = _load_clip()
+    return {
+        "loaded": model is not None,
+        "device": device,
+    }
 
 
 def _get_embedding(img):
@@ -60,15 +70,16 @@ def _compute_texture_uniformity(arr):
 
 
 def _analyze_semantic_consistency(img):
-    crops = []
     w, h = img.size
-    
-    crops.append(img)
-    crops.append(img.crop((w//4, h//4, 3*w//4, 3*h//4)))
-    crops.append(img.crop((0, 0, w//2, h//2)))
-    crops.append(img.crop((w//2, 0, w, h//2)))
-    crops.append(img.crop((0, h//2, w//2, h)))
-    crops.append(img.crop((w//2, h//2, w, h)))
+    crop_candidates = [
+        img,
+        img.crop((w//4, h//4, 3*w//4, 3*h//4)),
+        img.crop((0, 0, w//2, h//2)),
+        img.crop((w//2, h//2, w, h)),
+        img.crop((w//2, 0, w, h//2)),
+        img.crop((0, h//2, w//2, h)),
+    ]
+    crops = crop_candidates[:_CONSISTENCY_CROP_COUNT]
     
     embeddings = []
     for crop in crops:
