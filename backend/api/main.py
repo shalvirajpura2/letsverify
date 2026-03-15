@@ -50,6 +50,8 @@ class DetectResponse(BaseModel):
     active_detectors: int
     has_face: bool
     weights_used: dict[str, float]
+    detector_timings_ms: dict[str, float] = Field(default_factory=dict)
+    pipeline_time_ms: float = 0.0
 
 
 def _to_builtin_types(value: Any) -> Any:

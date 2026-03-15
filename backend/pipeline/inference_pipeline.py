@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from time import perf_counter
 from detectors.metadata_detector import analyze_metadata
 from detectors.frequency_detector import analyze_frequency
 from detectors.noise_detector import analyze_noise
@@ -44,28 +45,36 @@ _VERDICT_THRESHOLDS = [
     (0.00, "real",              "Real Photograph"),
 ]
 
+_DETECTORS = (
+    ("ai_model", analyze_ai_model),
+    ("ela", analyze_ela),
+    ("face", analyze_face),
+    ("color", analyze_color),
+    ("edge", analyze_edges),
+    ("texture", analyze_texture),
+    ("lighting", analyze_lighting),
+    ("clip", analyze_clip),
+    ("jpeg", analyze_jpeg),
+    ("metadata", analyze_metadata),
+    ("frequency", analyze_frequency),
+    ("noise", analyze_noise),
+    ("c2pa", analyze_c2pa),
+    ("watermark", analyze_watermarks),
+)
+
 
 async def run_pipeline(image_bytes: bytes, filename: str) -> dict:
     loop = asyncio.get_event_loop()
 
     try:
+        start_time = perf_counter()
         results = await asyncio.gather(
-            loop.run_in_executor(None, analyze_ai_model, image_bytes),
-            loop.run_in_executor(None, analyze_ela, image_bytes),
-            loop.run_in_executor(None, analyze_face, image_bytes),
-            loop.run_in_executor(None, analyze_color, image_bytes),
-            loop.run_in_executor(None, analyze_edges, image_bytes),
-            loop.run_in_executor(None, analyze_texture, image_bytes),
-            loop.run_in_executor(None, analyze_lighting, image_bytes),
-            loop.run_in_executor(None, analyze_clip, image_bytes),
-            loop.run_in_executor(None, analyze_jpeg, image_bytes),
-            loop.run_in_executor(None, analyze_metadata, image_bytes),
-            loop.run_in_executor(None, analyze_frequency, image_bytes),
-            loop.run_in_executor(None, analyze_noise, image_bytes),
-            loop.run_in_executor(None, analyze_c2pa, image_bytes),
-            loop.run_in_executor(None, analyze_watermarks, image_bytes),
+            *[
+                loop.run_in_executor(None, _run_detector_timed, detector_name, detector_fn, image_bytes)
+                for detector_name, detector_fn in _DETECTORS
+            ]
         )
-        ai_model, ela, face, color, edge, texture, lighting, clip, jpeg, metadata, frequency, noise, c2pa, watermark = results
+        pipeline_time_ms = round((perf_counter() - start_time) * 1000, 1)
     except Exception as e:
         logger.error(f"pipeline error for {filename}: {e}")
         return {
@@ -75,22 +84,22 @@ async def run_pipeline(image_bytes: bytes, filename: str) -> dict:
             "verdict": ["analysis failed"], "error": str(e)
         }
 
-    signals = {
-        "ai_model":  ai_model,
-        "ela":       ela,
-        "face":      face,
-        "color":     color,
-        "edge":      edge,
-        "texture":   texture,
-        "lighting":  lighting,
-        "clip":      clip,
-        "jpeg":      jpeg,
-        "metadata":  metadata,
-        "frequency": frequency,
-        "noise":     noise,
-        "c2pa":      c2pa,
-        "watermark": watermark,
-    }
+    signals = {detector_name: detector_result for detector_name, detector_result, _ in results}
+    detector_timings_ms = {detector_name: timing_ms for detector_name, _, timing_ms in results}
+    ai_model = signals["ai_model"]
+    ela = signals["ela"]
+    face = signals["face"]
+    color = signals["color"]
+    edge = signals["edge"]
+    texture = signals["texture"]
+    lighting = signals["lighting"]
+    clip = signals["clip"]
+    jpeg = signals["jpeg"]
+    metadata = signals["metadata"]
+    frequency = signals["frequency"]
+    noise = signals["noise"]
+    c2pa = signals["c2pa"]
+    watermark = signals["watermark"]
 
     weights = dict(_BASE_WEIGHTS)
     
@@ -253,7 +262,17 @@ async def run_pipeline(image_bytes: bytes, filename: str) -> dict:
         "active_detectors": active_signals,
         "has_face": has_face,
         "weights_used": {k: round(v, 3) for k, v in weights.items()},
+        "detector_timings_ms": detector_timings_ms,
+        "pipeline_time_ms": pipeline_time_ms,
     }
+
+
+def _run_detector_timed(detector_name: str, detector_fn, image_bytes: bytes) -> tuple[str, dict, float]:
+    start_time = perf_counter()
+    result = detector_fn(image_bytes)
+    duration_ms = round((perf_counter() - start_time) * 1000, 1)
+    logger.info("detector=%s duration_ms=%.1f", detector_name, duration_ms)
+    return detector_name, result, duration_ms
 
 
 def _score_to_verdict(score: float) -> tuple[str, str]:
