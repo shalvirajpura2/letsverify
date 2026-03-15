@@ -5,6 +5,7 @@ import logging
 from typing import Any
 from fastapi import FastAPI, File, UploadFile, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+import numpy as np
 from pydantic import BaseModel, Field
 from pipeline.inference_pipeline import run_pipeline
 
@@ -51,6 +52,20 @@ class DetectResponse(BaseModel):
     weights_used: dict[str, float]
 
 
+def _to_builtin_types(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {str(key): _to_builtin_types(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_to_builtin_types(item) for item in value]
+    if isinstance(value, tuple):
+        return [_to_builtin_types(item) for item in value]
+    if isinstance(value, np.ndarray):
+        return value.tolist()
+    if isinstance(value, np.generic):
+        return value.item()
+    return value
+
+
 @app.get("/health", response_model=HealthResponse)
 def health():
     return {"status": "ok", "version": "2.0.0"}
@@ -74,4 +89,4 @@ async def detect(file: UploadFile = File(...)):
     if result.get("result") == "error":
         raise HTTPException(status_code=500, detail=result.get("error", "analysis failed"))
 
-    return result
+    return _to_builtin_types(result)
