@@ -28,6 +28,7 @@ _MODEL_CONFIGS = [
     # SDXL/FLUX detector
     {"name": "cmckinle/sdxl-flux-detector", "weight": 0.25, "ai_idx": 1},
 ]
+_DEFAULT_MODEL_LIMIT = max(1, int(os.getenv("LETSVERIFY_AI_MODEL_LIMIT", "2")))
 
 
 def _get_device():
@@ -85,6 +86,25 @@ def _run_single_model(img, config):
         return {"prob": 0.5, "weight": 0, "success": False, "error": str(e)}
 
 
+def preload_ai_models() -> dict:
+    loaded_models = []
+    failed_models = []
+
+    for config in _MODEL_CONFIGS[:_DEFAULT_MODEL_LIMIT]:
+        model_name = config["name"]
+        try:
+            _load_model(model_name)
+            loaded_models.append(model_name)
+        except Exception as exc:
+            failed_models.append({"name": model_name, "error": str(exc)})
+
+    return {
+        "loaded_models": loaded_models,
+        "failed_models": failed_models,
+        "device": _get_device(),
+    }
+
+
 def analyze_ai_model(image_bytes: bytes) -> dict:
     try:
         img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
@@ -101,7 +121,7 @@ def analyze_ai_model(image_bytes: bytes) -> dict:
         total_weight = 0
         models_used = []
         
-        for config in _MODEL_CONFIGS:
+        for config in _MODEL_CONFIGS[:_DEFAULT_MODEL_LIMIT]:
             result = _run_single_model(img, config)
             if result["success"]:
                 results.append(result)

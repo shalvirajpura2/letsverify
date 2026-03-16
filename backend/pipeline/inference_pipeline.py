@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from time import perf_counter
 from detectors.metadata_detector import analyze_metadata
 from detectors.frequency_detector import analyze_frequency
 from detectors.noise_detector import analyze_noise
@@ -44,28 +45,36 @@ _VERDICT_THRESHOLDS = [
     (0.00, "real",              "Real Photograph"),
 ]
 
+_DETECTORS = (
+    ("ai_model", analyze_ai_model),
+    ("ela", analyze_ela),
+    ("face", analyze_face),
+    ("color", analyze_color),
+    ("edge", analyze_edges),
+    ("texture", analyze_texture),
+    ("lighting", analyze_lighting),
+    ("clip", analyze_clip),
+    ("jpeg", analyze_jpeg),
+    ("metadata", analyze_metadata),
+    ("frequency", analyze_frequency),
+    ("noise", analyze_noise),
+    ("c2pa", analyze_c2pa),
+    ("watermark", analyze_watermarks),
+)
+
 
 async def run_pipeline(image_bytes: bytes, filename: str) -> dict:
     loop = asyncio.get_event_loop()
 
     try:
+        start_time = perf_counter()
         results = await asyncio.gather(
-            loop.run_in_executor(None, analyze_ai_model, image_bytes),
-            loop.run_in_executor(None, analyze_ela, image_bytes),
-            loop.run_in_executor(None, analyze_face, image_bytes),
-            loop.run_in_executor(None, analyze_color, image_bytes),
-            loop.run_in_executor(None, analyze_edges, image_bytes),
-            loop.run_in_executor(None, analyze_texture, image_bytes),
-            loop.run_in_executor(None, analyze_lighting, image_bytes),
-            loop.run_in_executor(None, analyze_clip, image_bytes),
-            loop.run_in_executor(None, analyze_jpeg, image_bytes),
-            loop.run_in_executor(None, analyze_metadata, image_bytes),
-            loop.run_in_executor(None, analyze_frequency, image_bytes),
-            loop.run_in_executor(None, analyze_noise, image_bytes),
-            loop.run_in_executor(None, analyze_c2pa, image_bytes),
-            loop.run_in_executor(None, analyze_watermarks, image_bytes),
+            *[
+                loop.run_in_executor(None, _run_detector_timed, detector_name, detector_fn, image_bytes)
+                for detector_name, detector_fn in _DETECTORS
+            ]
         )
-        ai_model, ela, face, color, edge, texture, lighting, clip, jpeg, metadata, frequency, noise, c2pa, watermark = results
+        pipeline_time_ms = round((perf_counter() - start_time) * 1000, 1)
     except Exception as e:
         logger.error(f"pipeline error for {filename}: {e}")
         return {
@@ -75,22 +84,22 @@ async def run_pipeline(image_bytes: bytes, filename: str) -> dict:
             "verdict": ["analysis failed"], "error": str(e)
         }
 
-    signals = {
-        "ai_model":  ai_model,
-        "ela":       ela,
-        "face":      face,
-        "color":     color,
-        "edge":      edge,
-        "texture":   texture,
-        "lighting":  lighting,
-        "clip":      clip,
-        "jpeg":      jpeg,
-        "metadata":  metadata,
-        "frequency": frequency,
-        "noise":     noise,
-        "c2pa":      c2pa,
-        "watermark": watermark,
-    }
+    signals = {detector_name: detector_result for detector_name, detector_result, _ in results}
+    detector_timings_ms = {detector_name: timing_ms for detector_name, _, timing_ms in results}
+    ai_model = signals["ai_model"]
+    ela = signals["ela"]
+    face = signals["face"]
+    color = signals["color"]
+    edge = signals["edge"]
+    texture = signals["texture"]
+    lighting = signals["lighting"]
+    clip = signals["clip"]
+    jpeg = signals["jpeg"]
+    metadata = signals["metadata"]
+    frequency = signals["frequency"]
+    noise = signals["noise"]
+    c2pa = signals["c2pa"]
+    watermark = signals["watermark"]
 
     weights = dict(_BASE_WEIGHTS)
     
@@ -222,21 +231,48 @@ async def run_pipeline(image_bytes: bytes, filename: str) -> dict:
     
     conf_distance = abs(fused_score - 0.5)
     confidence_pct = round(50 + conf_distance * 100, 1)
+    confidence_band = _confidence_band(conf_distance)
+    signal_agreement = _signal_agreement(consensus_conflict, model_low_conf, primary_score if forensic_scores else 0.5, forensic_avg if forensic_scores else 0.5)
+    reliability_band, warnings = _reliability_band(
+        model_available=model_available,
+        model_low_conf=model_low_conf,
+        consensus_conflict=consensus_conflict,
+        active_signals=active_signals,
+        total_signals=len(weights),
+    )
+    evidence_summary = _evidence_summary(signals, fused_score)
+    assessment_summary = _assessment_summary(result_class, confidence_band, reliability_band)
     
     return {
         "result": result_label,
         "result_class": result_class,
         "confidence": round(fused_score, 4),
         "confidence_pct": confidence_pct,
+        "confidence_band": confidence_band,
         "signals": signals,
         "filename": filename,
         "verdict": _verdict_text(signals, fused_score),
+        "assessment_summary": assessment_summary,
+        "evidence_summary": evidence_summary,
         "model_available": model_available,
         "consensus_conflict": consensus_conflict,
+        "signal_agreement": signal_agreement,
+        "reliability_band": reliability_band,
+        "warnings": warnings,
         "active_detectors": active_signals,
         "has_face": has_face,
         "weights_used": {k: round(v, 3) for k, v in weights.items()},
+        "detector_timings_ms": detector_timings_ms,
+        "pipeline_time_ms": pipeline_time_ms,
     }
+
+
+def _run_detector_timed(detector_name: str, detector_fn, image_bytes: bytes) -> tuple[str, dict, float]:
+    start_time = perf_counter()
+    result = detector_fn(image_bytes)
+    duration_ms = round((perf_counter() - start_time) * 1000, 1)
+    logger.info("detector=%s duration_ms=%.1f", detector_name, duration_ms)
+    return detector_name, result, duration_ms
 
 
 def _score_to_verdict(score: float) -> tuple[str, str]:
@@ -343,3 +379,105 @@ def _verdict_text(signals: dict, fused_score: float) -> list[str]:
             reasons.append("analysis inconclusive")
 
     return reasons[:6]
+
+
+def _signal_agreement(consensus_conflict: bool, model_low_conf: bool, primary_score: float, forensic_avg: float) -> str:
+    if consensus_conflict:
+        return "weak"
+    if model_low_conf:
+        return "mixed"
+    if abs(primary_score - forensic_avg) <= 0.14:
+        return "strong"
+    return "mixed"
+
+
+def _confidence_band(conf_distance: float) -> str:
+    if conf_distance >= 0.34:
+        return "high"
+    if conf_distance >= 0.2:
+        return "medium"
+    return "low"
+
+
+def _reliability_band(
+    model_available: bool,
+    model_low_conf: bool,
+    consensus_conflict: bool,
+    active_signals: int,
+    total_signals: int,
+) -> tuple[str, list[str]]:
+    warnings = []
+    active_ratio = active_signals / total_signals if total_signals else 0.0
+
+    if not model_available:
+        warnings.append("AI model ensemble unavailable")
+    elif model_low_conf:
+        warnings.append("AI model ensemble reported low confidence")
+
+    if consensus_conflict:
+        warnings.append("Detectors produced conflicting signals")
+
+    if active_ratio < 0.65:
+        warnings.append("Several detectors were unavailable during analysis")
+
+    if not warnings:
+        return "high", []
+    if consensus_conflict or active_ratio < 0.5:
+        return "low", warnings
+    return "medium", warnings
+
+
+def _assessment_summary(result_class: str, confidence_band: str, reliability_band: str) -> str:
+    confidence_text = {
+        "high": "high-confidence",
+        "medium": "moderate-confidence",
+        "low": "low-confidence",
+    }[confidence_band]
+    reliability_text = {
+        "high": "high-reliability",
+        "medium": "moderate-reliability",
+        "low": "reduced-reliability",
+    }[reliability_band]
+
+    if result_class in {"ai_generated", "likely_ai", "possibly_ai"}:
+        return f"This image is assessed as likely synthetic with {confidence_text} evidence and {reliability_text} analysis conditions."
+    if result_class in {"real", "likely_real", "possibly_real"}:
+        return f"This image is assessed as likely camera-captured with {confidence_text} evidence and {reliability_text} analysis conditions."
+    return f"This image remains inconclusive under {confidence_text} evidence and {reliability_text} analysis conditions."
+
+
+def _evidence_summary(signals: dict, fused_score: float) -> list[str]:
+    evidence = []
+    verdict_items = _verdict_text(signals, fused_score)
+
+    if verdict_items:
+        evidence.append(verdict_items[0])
+
+    ai_model = signals.get("ai_model", {})
+    if ai_model.get("low_confidence"):
+        evidence.append("Primary AI ensemble reported uncertainty")
+
+    metadata = signals.get("metadata", {})
+    if metadata.get("ai_software_detected"):
+        evidence.append("Metadata contains software markers associated with AI generation")
+    elif metadata.get("has_gps"):
+        evidence.append("Metadata contains location information consistent with camera capture")
+
+    c2pa = signals.get("c2pa", {})
+    if c2pa.get("strong_provenance"):
+        evidence.append("Content provenance markers support authentic capture history")
+
+    if fused_score > 0.5 and "natural sensor noise" in verdict_items:
+        evidence.append("Some forensic signals still resemble natural camera capture")
+    elif fused_score < 0.5 and "AI frequency artifacts detected" in verdict_items:
+        evidence.append("Some forensic signals still resemble synthetic generation")
+
+    if not evidence:
+        evidence.append("Available forensic signals were not strong enough to produce a clear explanation")
+
+    unique_evidence = []
+    for item in evidence:
+        if item not in unique_evidence:
+            unique_evidence.append(item)
+
+    return unique_evidence[:4]

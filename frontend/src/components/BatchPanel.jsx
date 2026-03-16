@@ -6,6 +6,7 @@ const CLASS_COLORS = {
   likely_ai:     "likely-ai",
   possibly_ai:   "possibly-ai",
   uncertain:     "uncertain",
+  error:         "uncertain",
   possibly_real: "possibly-real",
   likely_real:   "likely-real",
   real:          "real",
@@ -16,6 +17,7 @@ const SHORT_LABELS = {
   likely_ai:     "Likely AI",
   possibly_ai:   "Possibly AI",
   uncertain:     "Uncertain",
+  error:         "Failed",
   possibly_real: "Possibly Real",
   likely_real:   "Likely Real",
   real:          "Real Photo",
@@ -88,6 +90,9 @@ export default function BatchPanel({ api_url }) {
           body: form,
           signal: abort_controller_ref.current?.signal
         })
+        if (!res.ok) {
+          throw new Error(await get_error_message(res))
+        }
         const data = await res.json()
         set_results(prev => ({ ...prev, [i]: data }))
       } catch (err) {
@@ -95,8 +100,11 @@ export default function BatchPanel({ api_url }) {
         set_results(prev => ({
           ...prev,
           [i]: {
-            result: "Uncertain", result_class: "uncertain",
-            confidence_pct: 50, filename: file.name
+            result: "Analysis Failed",
+            result_class: "error",
+            confidence_pct: 0,
+            filename: file.name,
+            error: err.message || "Analysis failed.",
           }
         }))
       }
@@ -235,7 +243,7 @@ export default function BatchPanel({ api_url }) {
                     {res ? (
                       <div className="batch-result">
                         <span className={`batch-verdict ${cls}`}>{short}</span>
-                        <span className="batch-confidence">{res.confidence_pct || Math.round((res.confidence ?? 0.5) * 100)}%</span>
+                        <span className="batch-confidence">{get_confidence_pct(res)}%</span>
                       </div>
                     ) : (
                       <span className="batch-pending">{is_loading ? "Analyzing..." : "Waiting..."}</span>
@@ -334,7 +342,11 @@ export default function BatchPanel({ api_url }) {
 function DetailModal({ result, preview, filename, on_close }) {
   const rc = result.result_class || _infer_class(result.result)
   const cfg = VERDICT_CONFIG[rc] || VERDICT_CONFIG["uncertain"]
-  const confidence_pct = Math.round((result.confidence ?? 0.5) * 100)
+  const confidence_pct = get_confidence_pct(result)
+  const confidence_band = get_band_label("confidence", result.confidence_band || "medium")
+  const reliability_band = get_band_label("reliability", result.reliability_band || "medium")
+  const signal_agreement = get_band_label("agreement", result.signal_agreement || "mixed")
+  const summary_text = result.assessment_summary || cfg.humanDesc
 
   return (
     <div className="detail-modal-backdrop" onClick={on_close}>
@@ -360,7 +372,15 @@ function DetailModal({ result, preview, filename, on_close }) {
               <span className="modal-verdict-conf">{confidence_pct}% confidence</span>
             </div>
 
-            <p className="modal-summary">{cfg.humanDesc}</p>
+            <p className="modal-summary">{summary_text}</p>
+
+            <p className="modal-summary">
+              {confidence_band} / {reliability_band} / {signal_agreement}
+            </p>
+
+            {result.error && (
+              <p className="modal-summary">{result.error}</p>
+            )}
 
             {/* Signal Breakdown */}
             <div className="modal-signals">
@@ -396,4 +416,44 @@ function DetailModal({ result, preview, filename, on_close }) {
       </div>
     </div>
   )
+}
+
+function get_confidence_pct(result) {
+  return Math.round(result?.confidence_pct ?? ((result?.confidence ?? 0.5) * 100))
+}
+
+function get_band_label(kind, value) {
+  const labels = {
+    confidence: {
+      high: "High confidence",
+      medium: "Moderate confidence",
+      low: "Low confidence",
+    },
+    reliability: {
+      high: "High reliability",
+      medium: "Moderate reliability",
+      low: "Reduced reliability",
+    },
+    agreement: {
+      strong: "Strong agreement",
+      mixed: "Mixed agreement",
+      weak: "Weak agreement",
+    },
+  }
+
+  return labels[kind]?.[value] || value
+}
+
+async function get_error_message(response) {
+  try {
+    const payload = await response.json()
+    if (typeof payload?.detail === "string" && payload.detail.trim()) {
+      return payload.detail
+    }
+  } catch {}
+
+  if (response.status === 413) return "File too large to analyze."
+  if (response.status === 415) return "Unsupported image format."
+  if (response.status >= 500) return "Analysis failed on the server. Please try again."
+  return "Analysis failed. Please try again."
 }
